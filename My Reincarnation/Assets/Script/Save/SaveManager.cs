@@ -13,7 +13,7 @@ public class SaveManager : MonoBehaviour
     private const string TipoObjetoItemPersistente = "ItemPersistente";
     private const string PrefixoObjetoItemPersistente = "ITEM_";
     private readonly List<KeyValuePair<ItemPersistente, string>> equipamentosParaRestaurar = new List<KeyValuePair<ItemPersistente, string>>();
-    private readonly Dictionary<string, SceneObjectSaveData> cogumelosIsolados = new Dictionary<string, SceneObjectSaveData>();
+    private readonly Dictionary<string, SceneObjectSaveData> registrosCenaIsolados = new Dictionary<string, SceneObjectSaveData>();
 
     [Header("Configuracao")]
     [SerializeField] private bool autoCarregar = true;
@@ -249,7 +249,7 @@ public class SaveManager : MonoBehaviour
         GerenciadorEquipamentosPlayer gerenciadorEquipamentos = null;
         Action recuperarEquipamentos = null;
         equipamentosParaRestaurar.Clear();
-        var isolamentoAnterior = new Dictionary<string, SceneObjectSaveData>(cogumelosIsolados);
+        var isolamentoAnterior = new Dictionary<string, SceneObjectSaveData>(registrosCenaIsolados);
         var remocoesAnteriores = new HashSet<string>(removidosPermanentemente);
         var originaisAnteriores = new Dictionary<string, ItemPersistente>(originaisCena);
         remocoesDuranteCarga = new List<GameObject>();
@@ -297,7 +297,7 @@ public class SaveManager : MonoBehaviour
 
             // Nao tenta outro backup depois de iniciar mutacoes na cena.
             iniciouAplicacao = true;
-            cogumelosIsolados.Clear();
+            registrosCenaIsolados.Clear();
             gerenciadorEquipamentos?.PrepararRestauracaoEquipamentos();
             if (salvarInventario)
             {
@@ -325,15 +325,15 @@ public class SaveManager : MonoBehaviour
             foreach (var objeto in remocoesDuranteCarga)
                 if (objeto != null) { objeto.SetActive(false); Destroy(objeto); }
             EstadoCarregamento = EstadoCarga.Concluido;
-            if (cogumelosIsolados.Count > 0)
-                Debug.LogWarning("[SaveManager] " + cogumelosIsolados.Count + " registros antigos de cogumelos com origem invalida foram isolados. Dados preservados no save; nenhuma copia recriada.", this);
+            if (registrosCenaIsolados.Count > 0)
+                Debug.LogWarning("[SaveManager] " + registrosCenaIsolados.Count + " registros antigos de cena foram isolados. Dados preservados no save; nenhuma copia recriada.", this);
             UltimoDiagnosticoCarga = "Carga concluida: " + ArquivoCarregado;
             Debug.Log("[SaveManager] " + UltimoDiagnosticoCarga +
                 (falhas.Count > 0 ? ". Recuperacao; originais preservados. " + string.Join(" | ", falhas) : ""));
         }
         catch (Exception erro)
         {
-            cogumelosIsolados.Clear(); foreach (var par in isolamentoAnterior) cogumelosIsolados.Add(par.Key, par.Value);
+            registrosCenaIsolados.Clear(); foreach (var par in isolamentoAnterior) registrosCenaIsolados.Add(par.Key, par.Value);
             removidosPermanentemente.Clear(); removidosPermanentemente.UnionWith(remocoesAnteriores);
             originaisCena.Clear(); foreach (var par in originaisAnteriores) originaisCena.Add(par.Key, par.Value);
             if (iniciouAplicacao)
@@ -377,6 +377,12 @@ public class SaveManager : MonoBehaviour
         const string picaretaAtual = "b9afb90146184630a64ce9f0b8fb9144";
         if (id == picaretaAntiga) return picaretaAtual;
         if (id == PrefixoObjetoItemPersistente + picaretaAntiga) return PrefixoObjetoItemPersistente + picaretaAtual;
+        // Cajado de Ferro: a origem dos saves antigos corresponde ao unico exemplar
+        // do mesmo prefab na Cena Principal. O ID individual do item continua separado.
+        const string cajadoAntigo = "1e67eb9f32f09d1e68e6eb735180dee1";
+        const string cajadoAtual = "fdb340162b074a9abe7e0790079a2f45";
+        if (id == cajadoAntigo) return cajadoAtual;
+        if (id == PrefixoObjetoItemPersistente + cajadoAntigo) return PrefixoObjetoItemPersistente + cajadoAtual;
         return id;
     }
 
@@ -611,14 +617,9 @@ public class SaveManager : MonoBehaviour
             }
             var estado = LerEstadoItemCena(objeto);
             if (DeveIsolarCogumelo(objeto, estado)) continue;
-            var item = EncontrarItemSoltoPorOrigem(existentes, estado.origemCenaId, estado.itemId, usados) ??
-                EncontrarItemSoltoPorInstancia(existentes, estado.instanciaId, usados);
-            if (item == null)
-            {
-                item = EncontrarItemSoltoComIdRuntimeParaMigrar(existentes, estado.itemId, usados, out int candidatos, idsReservados, string.IsNullOrEmpty(estado.origemCenaId), ItemPersistente.InstanciaIdEhGuidValido(estado.origemCenaId) && TipoUnicoNoSaveCena(data.objetosCena, estado.itemId));
-                if (item == null && (candidatos > 1 || EncontrarItemSoltoMesmoTipoParaBloquearDuplicacao(existentes, estado.itemId, usados, idsReservados, string.IsNullOrEmpty(estado.origemCenaId)) != null))
-                    throw new InvalidDataException("Restauracao de cena ambigua: " + objeto.objectId);
-            }
+            var item = ResolverItemCena(objeto, estado, existentes, usados, idsReservados,
+                data.objetosCena, database, out bool preservar);
+            if (preservar) continue;
             if (item != null) usados.Add(item);
             else if (database == null || database.ObterPrefab(estado.itemId) == null)
                 throw new InvalidDataException("Prefab de cena indisponivel: " + estado.itemId);
@@ -648,6 +649,33 @@ public class SaveManager : MonoBehaviour
         return estado.possuiPontoCogumelo && estado.cogumeloReposicao && estado.cogumeloColetado &&
             !estado.coletaJogadorConfirmada && string.IsNullOrEmpty(estado.origemCenaId) &&
             estado.pontoCogumelo.x == 0f && estado.pontoCogumelo.y == 0f && estado.pontoCogumelo.z == 0f && !pontoConhecido;
+    }
+
+    private ItemPersistente ResolverItemCena(SceneObjectSaveData registro, ItemPersistente.EstadoCenaItem estado,
+        List<ItemPersistente> existentes, HashSet<ItemPersistente> usados, HashSet<string> idsReservados,
+        List<SceneObjectSaveData> registros, ItemDatabaseLocal database, out bool preservar)
+    {
+        preservar = false;
+        var item = EncontrarItemSoltoPorOrigem(existentes, estado.origemCenaId, estado.itemId, usados) ??
+            EncontrarItemSoltoPorInstancia(existentes, estado.instanciaId, usados);
+        if (item != null) return item;
+
+        bool semOrigem = string.IsNullOrEmpty(estado.origemCenaId);
+        item = EncontrarItemSoltoComIdRuntimeParaMigrar(existentes, estado.itemId, usados,
+            out int candidatos, idsReservados, semOrigem,
+            InstanciaIdValido(estado.origemCenaId) && TipoUnicoNoSaveCena(registros, estado.itemId));
+        bool ambiguo = candidatos > 1 || EncontrarItemSoltoMesmoTipoParaBloquearDuplicacao(
+            existentes, estado.itemId, usados, idsReservados, semOrigem) != null;
+        if (!registro.registroLegadoPreservado && (item != null || !ambiguo)) return item;
+
+        var prefab = database != null ? database.ObterPrefab(estado.itemId) : null;
+        if (!semOrigem || estado.possuiPontoCogumelo || !string.IsNullOrEmpty(estado.posicaoEquipamento) ||
+            prefab == null || prefab.GetComponent<Respawnitem>() == null)
+            throw new InvalidDataException("Restauracao de cena ambigua: " + registro.objectId);
+
+        ItemPersistente.ValidarExtrasNoPrefab(prefab, estado.dadosExtrasJson);
+        preservar = true;
+        return null;
     }
 
     private bool DeveIsolarCogumelo(SceneObjectSaveData data, ItemPersistente.EstadoCenaItem estado)
@@ -872,6 +900,13 @@ public class SaveManager : MonoBehaviour
         }
 
         CapturarItensSoltosCena(dados, idsUsados);
+        foreach (var registro in registrosCenaIsolados.Values)
+        {
+            if (!registro.registroLegadoPreservado) continue;
+            if (!idsUsados.Add(registro.objectId))
+                throw new InvalidDataException("ID de registro preservado duplicado: " + registro.objectId);
+            dados.Add(registro);
+        }
         return dados;
     }
 
@@ -998,7 +1033,7 @@ public class SaveManager : MonoBehaviour
             if (DeveIsolarCogumelo(data, estadoItem))
             {
                 data.quarentenaCogumelo = true;
-                cogumelosIsolados[data.objectId] = data;
+                registrosCenaIsolados[data.objectId] = data;
                 var legado = EncontrarItemSoltoPorInstancia(existentesAntes, estadoItem.instanciaId, itensUsados);
                 if (legado != null)
                 {
@@ -1025,40 +1060,17 @@ public class SaveManager : MonoBehaviour
 
             instanciaIdsSalvos.Add(instanciaId);
 
-            ItemPersistente item = EncontrarItemSoltoPorOrigem(existentesAntes, estadoItem.origemCenaId, estadoItem.itemId, itensUsados) ??
-                EncontrarItemSoltoPorInstancia(existentesAntes, instanciaId, itensUsados);
-
-            if (item == null)
+            ItemPersistente item = ResolverItemCena(data, estadoItem, existentesAntes, itensUsados,
+                idsReservados, objetosCena, database, out bool preservar);
+            if (preservar)
             {
-                ItemPersistente itemMigravel = EncontrarItemSoltoComIdRuntimeParaMigrar(
-                    existentesAntes,
-                    estadoItem.itemId,
-                    itensUsados,
-                    out int candidatosMigracao, idsReservados, string.IsNullOrEmpty(estadoItem.origemCenaId), ItemPersistente.InstanciaIdEhGuidValido(estadoItem.origemCenaId) && TipoUnicoNoSaveCena(objetosCena, estadoItem.itemId));
-
-                if (itemMigravel != null)
-                {
-                    { }
-                    item = itemMigravel;
-                }
-                else if (candidatosMigracao > 1)
-                {
-                    throw new InvalidOperationException("Item de cena nao restaurado: " + data.objectId);
-                }
+                data.registroLegadoPreservado = true;
+                registrosCenaIsolados[data.objectId] = data;
+                continue;
             }
 
             if (item == null)
             {
-                ItemPersistente itemMesmoTipo = EncontrarItemSoltoMesmoTipoParaBloquearDuplicacao(
-                    existentesAntes,
-                    estadoItem.itemId,
-                    itensUsados, idsReservados, string.IsNullOrEmpty(estadoItem.origemCenaId));
-
-                if (itemMesmoTipo != null)
-                {
-                    throw new InvalidOperationException("Item de cena nao restaurado: " + data.objectId);
-                }
-
                 if (database == null)
                 {
                     throw new InvalidOperationException("Item de cena nao restaurado: " + data.objectId);

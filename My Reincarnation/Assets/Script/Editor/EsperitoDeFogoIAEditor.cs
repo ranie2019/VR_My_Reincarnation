@@ -9,12 +9,16 @@ public sealed class EsperitoDeFogoIAEditor : Editor
         using (new EditorGUI.DisabledScope(true))
             EditorGUILayout.PropertyField(serializedObject.FindProperty("m_Script"));
 
-        Bloco("Vida e barra de vida", "vidaMaxima", "vidaAtual", "nivelMonstro", "textoNivel",
+        Bloco("Identidade e progressão", "nomeMonstro", "textoNomeMonstro", "nivelMonstro", "textoNivel", "atributosPorNivel");
+        Bloco("Vida e barra de vida", "vidaMaxima", "vidaAtual", "tempoAnimacaoDano", "tempoParaDestruir",
             "barraVida", "canvasVida", "buscarBarraVidaAutomaticamente", "esconderCanvasAoMorrer");
-        Bloco("Patrulha", "pontosPatrulha", "velocidadePatrulha", "distanciaChegadaPonto", "tempoObservando");
+        Bloco("Movimento", "velocidadePatrulha", "velocidadePerseguicao");
+        Bloco("Patrulha", "pontosPatrulha", "distanciaChegadaPonto", "tempoObservando");
         Bloco("Detecção", "tagPlayer", "distanciaVisao", "anguloVisao", "layerObstaculos", "tempoMemoriaJogador");
-        Bloco("Combate", "velocidadePerseguicao", "distanciaAtaque", "cooldownAtaque", "danoAtaque", "tempoAnimacaoAtaque");
-        Bloco("Morte", "tempoParaDestruir");
+        Bloco("Combate", "distanciaAtaque", "cooldownAtaque", "danoAtaque", "tempoAnimacaoAtaque");
+        Bloco("Animação", "anim");
+        Bloco("Áudio", "audioSource", "somAndar", "somAtacar", "somDano", "somMorrer",
+            "volumeAndar", "volumeAtacar", "volumeDano", "volumeMorrer");
 
         serializedObject.ApplyModifiedProperties();
         EditorGUILayout.LabelField("XP ao morrer", ((EsperitoDeFogoIA)target).ExperienciaAoMorrer.ToString());

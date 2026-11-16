@@ -10,13 +10,12 @@ public class TopeiraIAEditor : Editor
         using (new EditorGUI.DisabledScope(true))
             EditorGUILayout.PropertyField(serializedObject.FindProperty("m_Script"));
 
-        if (target is RaposaIA)
-            DesenharBloco("Comportamento da raposa", "chanceAtaqueCauda", "chanceSentar");
 
-        DesenharBloco("Vida e barra de vida", "vidaMaxima", "vidaAtual", "nivelMonstro", "tempoAnimacaoDano",
-            "tempoParaMorrer", "imagemBarraVida", "canvasVida", "textoNivel",
+        DesenharBloco("Identidade e progressão", "nomeMonstro", "textoNomeMonstro", "nivelMonstro", "textoNivel", "atributosPorNivel");
+        DesenharBloco("Vida e barra de vida", "vidaMaxima", "vidaAtual", "tempoAnimacaoDano",
+            "tempoParaMorrer", "imagemBarraVida", "canvasVida",
             "buscarBarraVidaAutomaticamente", "esconderCanvasAoMorrer");
-        DesenharBloco("Movimento", "rb", "ajustarCapsuleAoModelo", "velocidadePatrulha", "velocidadePerseguicao",
+        DesenharBloco("Movimento", "rb", "velocidadePatrulha", "velocidadePerseguicao", "ajustarCapsuleAoModelo",
             "velocidadeRotacao", "camadasSolo", "inclinacaoMaxima", "alturaSondaSolo", "toleranciaSolo",
             "quedaMaxima", "distanciaPassoSeguro", "tempoRotaBloqueada", "deslocamentoMinimo", "distanciaParada");
         DesenharBloco("Patrulha", "pontosPatrulha", "distanciaChegadaPonto", "tempoObservando",
@@ -28,6 +27,8 @@ public class TopeiraIAEditor : Editor
         DesenharBloco("Investida", "distanciaInvestida", "alturaInvestida", "duracaoInvestida", "atrasoInvestida",
             "duracaoAnimacaoAtaque", "cooldownAtaque", "raioVerificacaoColisaoInvestida",
             "layersBloqueioInvestida", "margemParedeInvestida");
+        if (target is RaposaIA)
+            DesenharBloco("Comportamento da raposa", "chanceAtaqueCauda", "chanceSentar");
         DesenharBloco("Animação", "animator");
         DesenharBloco("Áudio", "audioSource", "somAndar", "somAtacar", "somDano", "somMorrer",
             "volumeAndar", "volumeAtacar", "volumeDano", "volumeMorrer");

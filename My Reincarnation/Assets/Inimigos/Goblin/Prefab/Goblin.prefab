@@ -1179,6 +1179,7 @@ MonoBehaviour:
   nomeMonstro: Goblin
   textoNomeMonstro: {fileID: 713540978274954396}
   nivelMonstro: 7
+  atributosPorNivel: 1
   textoNivel: {fileID: 4199805278491578678}
   vidaAtual: 30
   tempoAnimacaoDano: 0.35
@@ -1230,7 +1231,7 @@ MonoBehaviour:
   reinMinimo: 0.01
   reinMaximo: 0.05
   casasDecimaisSorteioRein: 5
-  audioSource: {fileID: 0}
+  audioSource: {fileID: 4520528126492532863}
   somAndar: {fileID: 0}
   somAtacar: {fileID: 0}
   somDano: {fileID: 0}
@@ -1239,7 +1240,7 @@ MonoBehaviour:
   volumeAtacar: 1
   volumeDano: 1
   volumeMorrer: 1
-  animacao: {fileID: 0}
+  animacao: {fileID: 8254489244228254811}
   rb: {fileID: 4934637652049268179}
   usarNavMeshAgent: 1
 --- !u!114 &8254489244228254811
@@ -1254,6 +1255,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f215d4fa1305bd54d8f06180cbe2111e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GoblinAnimacao
+  animator: {fileID: 0}
 --- !u!82 &4520528126492532863
 AudioSource:
   m_ObjectHideFlags: 0

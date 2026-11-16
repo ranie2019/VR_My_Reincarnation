@@ -181,7 +181,7 @@ public class InventarioSaveAdapter : MonoBehaviour, IInventarioSalvavel
                     if (data.versaoEstadosIndividuais == 1)
                         ItemPersistente.ValidarEstadoIndividualNoPrefab(prefabUnidade, unidade);
                     if (DeveRestaurarDiretoPorPrefab(unidade, prefabUnidade)) continue;
-                    ItemPersistente original = EncontrarOriginalParaRestaurarNoInventario(originais, unidade.itemId, id, usados, out int candidatos);
+                    ItemPersistente original = EncontrarOriginalParaRestaurarNoInventario(originais, unidade.itemId, id, usados, out int candidatos, unidade.origemCenaId);
                     if (original != null)
                     {
                         if (original.GetComponent<XRGrabInteractable>() == null ||
@@ -191,7 +191,9 @@ public class InventarioSaveAdapter : MonoBehaviour, IInventarioSalvavel
                     }
                     else if (!PodeCriarInstanciaSalvaPorPrefab(prefabUnidade, data.quantidade, unidade, candidatos) &&
                              (candidatos > 1 || ExisteOriginalMesmoTipoNaoUsado(originais, unidade.itemId, usados)))
-                        throw new System.InvalidOperationException("Migracao ambigua; restauracao abortada: " + id);
+                        throw new System.InvalidOperationException(
+                            $"Migracao ambigua; restauracao abortada: {id} " +
+                            $"(item: {unidade.nomeItem}, slot: {data.slot}, origem: {unidade.origemCenaId})");
                 }
             }
             return true;
@@ -310,7 +312,8 @@ public class InventarioSaveAdapter : MonoBehaviour, IInventarioSalvavel
                             dataInstancia.itemId,
                             dataInstancia.instanciaId,
                             originaisUsados,
-                            out candidatosRuntime)
+                            out candidatosRuntime,
+                            dataInstancia.origemCenaId)
                         : null;
 
                     bool podeCriarInstanciaSalvaPorPrefab = PodeCriarInstanciaSalvaPorPrefab(
@@ -627,7 +630,8 @@ public class InventarioSaveAdapter : MonoBehaviour, IInventarioSalvavel
         string itemId,
         string instanciaId,
         HashSet<ItemPersistente> usados,
-        out int candidatosRuntime)
+        out int candidatosRuntime,
+        string origemCenaId = null)
     {
         candidatosRuntime = 0;
 
@@ -650,6 +654,30 @@ public class InventarioSaveAdapter : MonoBehaviour, IInventarioSalvavel
             return null;
 
         string itemIdNormalizado = itemId.Trim();
+
+        // Origem registrada no save: so vale se identificar exatamente um objeto solto
+        // compativel. Mais de um (ou nenhum) cai no comportamento anterior, sem escolher por semelhanca.
+        if (ItemPersistente.InstanciaIdEhGuidValido(origemCenaId))
+        {
+            ItemPersistente porOrigem = null;
+            int correspondencias = 0;
+            for (int i = 0; i < originaisCena.Count; i++)
+            {
+                ItemPersistente item = originaisCena[i];
+                if (item == null || usados.Contains(item))
+                    continue;
+
+                if (item.OrigemCenaId != origemCenaId.Trim() || !item.CorrespondeAoItemId(itemIdNormalizado))
+                    continue;
+
+                correspondencias++;
+                porOrigem = item;
+            }
+
+            if (correspondencias == 1)
+                return porOrigem;
+        }
+
         ItemPersistente encontrado = null;
 
         for (int i = 0; i < originaisCena.Count; i++)

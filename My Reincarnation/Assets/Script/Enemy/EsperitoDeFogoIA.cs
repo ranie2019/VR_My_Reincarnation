@@ -22,30 +22,29 @@ public class EsperitoDeFogoIA : MonoBehaviour
         Morto
     }
 
-    [Header("Vida")]
     [SerializeField] private float vidaMaxima = 80f;
     [SerializeField, Min(1)] private int nivelMonstro = 1;
+    [SerializeField] private bool atributosPorNivel;
+    [SerializeField] private string nomeMonstro = "Espírito de Fogo";
+    [SerializeField] private TMP_Text textoNomeMonstro;
     [SerializeField] private TMP_Text textoNivel;
     [SerializeField] private float vidaAtual = 80f;
-    [SerializeField] private Image barraVida;
+    [SerializeField, InspectorName("Imagem Barra Vida")] private Image barraVida;
     [SerializeField] private GameObject canvasVida;
     [SerializeField] private bool buscarBarraVidaAutomaticamente = true;
     [SerializeField] private bool esconderCanvasAoMorrer = true;
 
-    [Header("Patrulha")]
     [SerializeField] private Transform[] pontosPatrulha;
     [SerializeField] private float velocidadePatrulha = 2.0f;
     [SerializeField] private float distanciaChegadaPonto = 0.35f;
     [SerializeField] private float tempoObservando = 2f;
 
-    [Header("Campo de Vis�o")]
     [SerializeField] private string tagPlayer = "Player";
     [SerializeField] private float distanciaVisao = 10f;
     [SerializeField, Range(1f, 360f)] private float anguloVisao = 120f;
     [SerializeField] private LayerMask layerObstaculos;
     [SerializeField] private float tempoMemoriaJogador = 4f;
 
-    [Header("Combate")]
     [Tooltip("Dist�ncia em que o Esp�rito para de correr e come�a a atacar")]
     public float distanciaAtaque = 1.6f;
 
@@ -54,10 +53,8 @@ public class EsperitoDeFogoIA : MonoBehaviour
     [SerializeField] private float danoAtaque = 12f;
     [SerializeField] private float tempoAnimacaoAtaque = 0.85f;
 
-    [Header("Morte")]
-    [SerializeField] private float tempoParaDestruir = 2f;
+    [SerializeField, InspectorName("Tempo Para Morrer")] private float tempoParaDestruir = 2f;
 
-    [Header("Refer�ncias")]
 
     // Internos
     private Transform player;
@@ -80,6 +77,13 @@ public class EsperitoDeFogoIA : MonoBehaviour
 
     protected void Awake()
     {
+        if (atributosPorNivel)
+        {
+            vidaMaxima = SlimeIA.CalcularAtributoPorNivel(nivelMonstro, 5, 3);
+            danoAtaque = SlimeIA.CalcularAtributoPorNivel(nivelMonstro, 5, 3);
+            vidaAtual = vidaMaxima;
+        }
+
         agent = GetComponent<NavMeshAgent>();
         ConfigurarAnimacao();
 
@@ -223,12 +227,15 @@ public class EsperitoDeFogoIA : MonoBehaviour
         if (estadoAtual == novoEstado) return;
 
         estadoAtual = novoEstado;
+        if (novoEstado == Estado.Patrulhando || novoEstado == Estado.Perseguindo)
+            TocarSom(somAndar, volumeAndar);
 
         switch (novoEstado)
         {
             case Estado.Atacando:
                 tempoRestanteAtaque = tempoAnimacaoAtaque;
                 AnimarAtacar();
+                TocarSom(somAtacar, volumeAtacar);
                 break;
 
             case Estado.Morto:
@@ -243,7 +250,7 @@ public class EsperitoDeFogoIA : MonoBehaviour
 
     private void AtualizarAnimacaoLocomocao()
     {
-        if (estadoAtual == Estado.Morto || estadoAtual == Estado.Atacando) return;
+        if (estadoAtual == Estado.Morto || estadoAtual == Estado.Atacando || Time.time < fimAnimacaoDano) return;
 
         switch (estadoAtual)
         {
@@ -279,7 +286,15 @@ public class EsperitoDeFogoIA : MonoBehaviour
         vidaAtual = Mathf.Max(0f, vidaAtual);
 
         AtualizarBarraVida();
-        AnimarTomarDano();
+        if (vidaAtual > 0f)
+        {
+            TocarSom(somDano, volumeDano);
+            if (estadoAtual != Estado.Atacando)
+            {
+                fimAnimacaoDano = Time.time + tempoAnimacaoDano;
+                AnimarTomarDano();
+            }
+        }
 
         if (estadoAtual != Estado.Perseguindo && estadoAtual != Estado.Atacando)
         {
@@ -320,6 +335,7 @@ public class EsperitoDeFogoIA : MonoBehaviour
             agent.enabled = false;
 
         AnimarMorrer();
+        TocarSom(somMorrer, volumeMorrer);
         recompensa.EntregarExperiencia(ExperienciaAoMorrer);
 
         if (esconderCanvasAoMorrer && canvasVida != null)
@@ -479,6 +495,9 @@ public class EsperitoDeFogoIA : MonoBehaviour
 
     private void AtualizarBarraVida()
     {
+        if (textoNomeMonstro != null && !string.IsNullOrWhiteSpace(nomeMonstro))
+            textoNomeMonstro.text = nomeMonstro;
+
         if (textoNivel != null)
             textoNivel.text = Mathf.Max(1, nivelMonstro).ToString(CultureInfo.InvariantCulture);
 
@@ -524,13 +543,26 @@ public class EsperitoDeFogoIA : MonoBehaviour
     #endregion
 
     #region Animação
-    private Animator anim;
+    [SerializeField, InspectorName("Animator")] private Animator anim;
     private bool temCorrer;
     private string animacaoAtual;
 
+    [SerializeField] private AudioSource audioSource;
+    [SerializeField] private AudioClip somAndar, somAtacar, somDano, somMorrer;
+    [SerializeField, Range(0f, 1f)] private float volumeAndar = 1f, volumeAtacar = 1f, volumeDano = 1f, volumeMorrer = 1f;
+    [SerializeField, Min(0f)] private float tempoAnimacaoDano = 0.35f;
+    private float fimAnimacaoDano;
+
+    private void TocarSom(AudioClip clip, float volume)
+    {
+        if (clip == null) return;
+        if (audioSource == null) audioSource = GetComponentInChildren<AudioSource>(true);
+        if (audioSource != null) audioSource.PlayOneShot(clip, volume);
+    }
+
     private void ConfigurarAnimacao()
     {
-        anim = GetComponentInChildren<Animator>();
+        if (anim == null) anim = GetComponentInChildren<Animator>(true);
         if (anim == null || anim.runtimeAnimatorController == null)
             return;
 
@@ -545,7 +577,7 @@ public class EsperitoDeFogoIA : MonoBehaviour
     private void AnimarAtacar() => AplicarAnimacao("Ataque");
     private void AnimarMorrer() => AplicarAnimacao("Morto");
 
-    private void AnimarTomarDano() => AplicarAnimacao("");
+    private void AnimarTomarDano() => AplicarAnimacao("Dano");
 
     private void AplicarAnimacao(string estado)
     {
@@ -558,6 +590,9 @@ public class EsperitoDeFogoIA : MonoBehaviour
             anim.SetBool("Correr", estado == "Correr");
         anim.SetBool("Ataque", estado == "Ataque");
         anim.SetBool("Morto", estado == "Morto");
+        foreach (var parametro in anim.parameters)
+            if (parametro.type == AnimatorControllerParameterType.Bool && parametro.name == "Dano")
+                anim.SetBool(parametro.nameHash, estado == "Dano");
     }
     #endregion
 

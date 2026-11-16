@@ -41,7 +41,7 @@ public class RespawnMonstro : MonoBehaviour
     {
         if (pendentesVerdes.ContainsKey(identidade)) return;
         var config = BuscarConfiguracao(id);
-        if (config == null || config.prefabRespawn == null) { Debug.LogError("[RespawnMonstro] Slime Verde sem prefab/configuracao: " + id, this); return; }
+        if (config == null || config.prefabRespawn == null) { Debug.LogError("[RespawnMonstro] Slime sem prefab/configuracao: " + id, this); return; }
         var pedido = new PendenteVerde { config = config, posicao = morte + config.offsetRespawn,
             rotacao = config.usarRotacaoDaMorte ? rotacao : config.prefabRespawn.transform.rotation,
             patrulha = CopiarPontosPatrulha(patrulha), instante = Time.time + Mathf.Max(0f, config.tempoRespawn) };

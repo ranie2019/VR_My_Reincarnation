@@ -3,6 +3,7 @@
 [Serializable]
 public class SceneObjectSaveData
 {
+    public bool registroLegadoPreservado;
     public bool quarentenaCogumelo; // Registro preservado, nunca instanciado automaticamente.
     public string objectId;
     public string tipoObjeto;

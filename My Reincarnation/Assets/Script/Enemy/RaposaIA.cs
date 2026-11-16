@@ -31,6 +31,13 @@ public class RaposaIA : MonoBehaviour, IDano
 
     protected void Awake()
     {
+        if (atributosPorNivel)
+        {
+            vidaMaxima = SlimeIA.CalcularAtributoPorNivel(nivelMonstro, 5, 3);
+            danoAtaque = SlimeIA.CalcularAtributoPorNivel(nivelMonstro, 5, 3);
+            vidaAtual = vidaMaxima;
+        }
+
         ConfigurarCorpo();
         ConfigurarAnimator();
         ConfigurarAudio();
@@ -90,6 +97,9 @@ public class RaposaIA : MonoBehaviour, IDano
     [SerializeField] private Image imagemBarraVida;
     [SerializeField] private Canvas canvasVida;
     [Tooltip("Texto do nivel (TMP). Se vazio, procura um TMP chamado Nivel/Level dentro do canvas.")]
+    [SerializeField] private bool atributosPorNivel;
+    [SerializeField] private string nomeMonstro = "Raposa Filhote";
+    [SerializeField] private TMP_Text textoNomeMonstro;
     [SerializeField] private TMP_Text textoNivel;
     [SerializeField] private bool buscarBarraVidaAutomaticamente = true;
     [SerializeField] private bool esconderCanvasAoMorrer = true;
@@ -132,6 +142,9 @@ public class RaposaIA : MonoBehaviour, IDano
     {
         if (imagemBarraVida != null)
             imagemBarraVida.fillAmount = Mathf.Clamp01((float)vidaAtual / Mathf.Max(1, vidaMaxima));
+        if (textoNomeMonstro != null && !string.IsNullOrWhiteSpace(nomeMonstro))
+            textoNomeMonstro.text = nomeMonstro;
+
         if (textoNivel != null)
             textoNivel.text = Mathf.Max(1, nivelMonstro).ToString(CultureInfo.InvariantCulture);
     }

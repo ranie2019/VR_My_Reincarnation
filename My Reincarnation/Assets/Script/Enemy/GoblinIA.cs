@@ -17,8 +17,7 @@ using UnityEngine.UI;
 /// atraso (pra sincronizar com o golpe da animacao) e verifica se o player
 /// esta no alcance pra aplicar dano.
 ///
-/// A animacao usa o mesmo script SlimeAnimacao (ja generico o suficiente
-/// pra qualquer inimigo, detecta os parametros do Animator sozinho).
+/// A animacao usa o componente GoblinAnimacao.
 /// </summary>
 [DisallowMultipleComponent]
 public class GoblinIA : MonoBehaviour, IDano
@@ -62,6 +61,7 @@ public class GoblinIA : MonoBehaviour, IDano
     [SerializeField] private string nomeMonstro = "Goblin";
     [SerializeField] private TMP_Text textoNomeMonstro;
     [SerializeField, Min(1)] private int nivelMonstro = 1;
+    [SerializeField] private bool atributosPorNivel;
     [SerializeField] private TMP_Text textoNivel;
     [SerializeField] private int vidaAtual = 6;
     [SerializeField] private float tempoAnimacaoDano = 0.35f;
@@ -134,7 +134,7 @@ public class GoblinIA : MonoBehaviour, IDano
     [SerializeField] private float volumeDano = 1f;
     [SerializeField] private float volumeMorrer = 1f;
 
-    [SerializeField] private SlimeAnimacao animacao;
+    [SerializeField] private GoblinAnimacao animacao;
     [SerializeField] private Rigidbody rb;
     [SerializeField] private bool usarNavMeshAgent = true;
     private NavMeshAgent agent;
@@ -190,8 +190,15 @@ public class GoblinIA : MonoBehaviour, IDano
 
     private void Awake()
     {
+        if (atributosPorNivel)
+        {
+            vidaMaxima = SlimeIA.CalcularAtributoPorNivel(nivelMonstro, 5, 3);
+            danoAtaque = SlimeIA.CalcularAtributoPorNivel(nivelMonstro, 5, 3);
+            vidaAtual = vidaMaxima;
+        }
+
         if (animacao == null)
-            animacao = GetComponent<SlimeAnimacao>();
+            animacao = GetComponent<GoblinAnimacao>();
 
         if (rb == null)
             rb = GetComponent<Rigidbody>();
@@ -1101,28 +1108,28 @@ public class GoblinIA : MonoBehaviour, IDano
         switch (estadoAtual)
         {
             case EstadoGoblin.Patrulhando:
-                animacao.AnimarPatrulhando();
+                animacao.Andar();
                 break;
             case EstadoGoblin.Observando:
-                animacao.AnimarObservando();
+                animacao.Parado();
                 break;
             case EstadoGoblin.Alerta:
-                animacao.AnimarAlerta();
+                animacao.Parado();
                 break;
             case EstadoGoblin.Perseguindo:
-                animacao.AnimarPerseguindo();
+                animacao.Correr();
                 break;
             case EstadoGoblin.Atacando:
-                animacao.AnimarAtacando();
+                animacao.Atacar();
                 break;
             case EstadoGoblin.TomandoDano:
-                animacao.AnimarTomandoDano();
+                animacao.TomarDano();
                 break;
             case EstadoGoblin.Morto:
-                animacao.AnimarMorto();
+                animacao.Morrer();
                 break;
             default:
-                animacao.AnimarParado();
+                animacao.Parado();
                 break;
         }
     }
@@ -1630,8 +1637,7 @@ public class GoblinIA : MonoBehaviour, IDano
             }
         }
 
-        if (animacao != null)
-            animacao.AtualizarCacheParametros();
+        animacao?.Parado();
 
         if (QuantidadePontosValidos() == 0 && gerarPontosAutomaticamente)
             GerarPontosDePatrulhaAutomaticos();

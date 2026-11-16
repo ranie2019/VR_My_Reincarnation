@@ -372,6 +372,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EsperitoDeFogoIA
   vidaMaxima: 25
   nivelMonstro: 6
+  atributosPorNivel: 1
+  nomeMonstro: "Esp\xEDrito de Fogo"
+  textoNomeMonstro: {fileID: 8483052548254871507}
   textoNivel: {fileID: 5194949429516645751}
   vidaAtual: 25
   barraVida: {fileID: 6318733345442242275}
@@ -401,6 +404,17 @@ MonoBehaviour:
   danoAtaque: 12
   tempoAnimacaoAtaque: 0.85
   tempoParaDestruir: 2
+  anim: {fileID: 6844499179750071433}
+  audioSource: {fileID: 0}
+  somAndar: {fileID: 0}
+  somAtacar: {fileID: 0}
+  somDano: {fileID: 0}
+  somMorrer: {fileID: 0}
+  volumeAndar: 1
+  volumeAtacar: 1
+  volumeDano: 1
+  volumeMorrer: 1
+  tempoAnimacaoDano: 0.35
 --- !u!82 &9200431869941673865
 AudioSource:
   m_ObjectHideFlags: 0

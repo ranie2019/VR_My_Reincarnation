@@ -487,7 +487,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 2}
   m_SizeDelta: {x: 1, y: 1}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!223 &1684202802791441928
@@ -1555,6 +1555,7 @@ MonoBehaviour:
   nomeMonstro: Goblin
   textoNomeMonstro: {fileID: 592107893896722631}
   nivelMonstro: 8
+  atributosPorNivel: 1
   textoNivel: {fileID: 5566643467223869731}
   vidaAtual: 30
   tempoAnimacaoDano: 0.35
@@ -1615,7 +1616,7 @@ MonoBehaviour:
   volumeAtacar: 1
   volumeDano: 1
   volumeMorrer: 1
-  animacao: {fileID: 0}
+  animacao: {fileID: 2999998460446557597}
   rb: {fileID: 4488606225442009855}
   usarNavMeshAgent: 1
 --- !u!114 &2999998460446557597
@@ -1630,6 +1631,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f215d4fa1305bd54d8f06180cbe2111e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GoblinAnimacao
+  animator: {fileID: 0}
 --- !u!82 &8516655244241869099
 AudioSource:
   m_ObjectHideFlags: 0
