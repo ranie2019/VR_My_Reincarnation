@@ -137,6 +137,7 @@ public class OrcIA : MonoBehaviour, IDano
     [SerializeField] private float volumeMorrer = 1f;
 
     [SerializeField] private Animator animacao;
+    [SerializeField] private OrcAnimationProfile perfilAnimacoes;
     [SerializeField] private Rigidbody rb;
     [SerializeField] private bool usarNavMeshAgent;
     private NavMeshAgent agent;
@@ -588,7 +589,8 @@ public class OrcIA : MonoBehaviour, IDano
         }
 
         PararMovimento();
-        OlharPara(alvoPlayer.position);
+        if (perfilAnimacoes == null || !perfilAnimacoes.BloquearOlhar)
+            OlharPara(alvoPlayer.position);
 
         float distancia = DistanciaXZ(transform.position, alvoPlayer.position);
         if (!PodeAtacar(distancia))
@@ -617,8 +619,21 @@ public class OrcIA : MonoBehaviour, IDano
             golpe == Golpe.Pesado ? atrasoImpactoAtaque2 : atrasoImpactoAtaque;
         TocarAnimacao(estado);
         TocarSomUmaVez(somAtacar, volumeAtacar);
+        if (perfilAnimacoes != null)
+            perfilAnimacoes.PrepararAtaque(estado, alvoPlayer, DuracaoAnimacao(estado));
         proximoAtaque = Time.time + Mathf.Max(cooldownAtaque, DuracaoAnimacao(estado));
-        rotinaAtaque = StartCoroutine(RotinaGolpe(golpe, atraso));
+        if (golpe != Golpe.Distancia || perfilAnimacoes == null)
+            rotinaAtaque = StartCoroutine(RotinaGolpe(golpe, atraso));
+    }
+
+    public void DispararSoproAnimado()
+    {
+        if (perfilAnimacoes == null || morto || estadoAtual != EstadoOrc.Atacando || alvoPlayer == null)
+            return;
+        if (!TemAlvoVisivel() || !PodeUsarAtaque3(DistanciaXZ(transform.position, alvoPlayer.position)))
+            return;
+        perfilAnimacoes.Disparar(alvoPlayer, alturaOrigemAtaque, ObterDano(), distanciaMaximaAtaque3,
+            raioAtaque, layersAtaque);
     }
 
     private IEnumerator RotinaGolpe(Golpe golpe, float atraso)
@@ -783,6 +798,7 @@ public class OrcIA : MonoBehaviour, IDano
 
     private void CancelarAtaquePendente()
     {
+        if (perfilAnimacoes != null) perfilAnimacoes.CancelarAtaque();
         if (rotinaAtaque != null)
         {
             StopCoroutine(rotinaAtaque);
@@ -1224,7 +1240,7 @@ public class OrcIA : MonoBehaviour, IDano
         if (esconderCanvasAoMorrer && canvasVida != null)
             canvasVida.gameObject.SetActive(false);
 
-        Destroy(gameObject, tempoParaMorrer);
+        Destroy(gameObject, perfilAnimacoes != null ? Mathf.Max(tempoParaMorrer, DuracaoAnimacao("Morto") + .3f) : tempoParaMorrer);
     }
 
     private void EntregarExperienciaAoMorrer()
@@ -1581,6 +1597,7 @@ public class OrcIA : MonoBehaviour, IDano
 
     public void ReiniciarAposRespawn()
     {
+        if (perfilAnimacoes != null) perfilAnimacoes.Reiniciar();
         experienciaInimigo = new RecompensaExperiencia();
         morto = false;
         experienciaJaEntregue = false;
