@@ -1,4 +1,4 @@
-using TMPro;
+﻿using TMPro;
 using System.Collections;
 using System;
 using System.Collections.Generic;
@@ -17,11 +17,39 @@ using UnityEngine.UI;
 /// atraso (pra sincronizar com o golpe da animacao) e verifica se o player
 /// esta no alcance pra aplicar dano.
 ///
-/// A animacao usa o componente GoblinAnimacao.
+/// A animacao e controlada pelo proprio GoblinIA.
 /// </summary>
 [DisallowMultipleComponent]
 public class GoblinIA : MonoBehaviour, IDano
 {
+    // Ajuste por alvo, apenas em memoria: preserva o valor configurado no Inspector.
+    private readonly AproximacaoCorpoACorpo aproximacaoCombate = new AproximacaoCorpoACorpo();
+    private float DistanciaAtaqueEfetiva => aproximacaoCombate.Distancia(alvoPlayer, distanciaAtaque);
+
+    private Transform corpoAlvoCache;
+    private Transform raizAlvoCache;
+    private Vector3 PosicaoCombate
+    {
+        get
+        {
+            if (alvoPlayer == null) return transform.position;
+            if (raizAlvoCache != alvoPlayer || corpoAlvoCache == null)
+            {
+                raizAlvoCache = alvoPlayer;
+                AvatarBody avatar = alvoPlayer.GetComponent<AvatarBody>();
+                corpoAlvoCache = avatar != null ? avatar.corpoAvatar : null;
+                if (corpoAlvoCache == null)
+                {
+                    Camera camera = alvoPlayer.GetComponentInChildren<Camera>();
+                    corpoAlvoCache = camera != null ? camera.transform : alvoPlayer;
+                }
+            }
+            Vector3 posicao = corpoAlvoCache.position;
+            posicao.y = alvoPlayer.position.y;
+            return posicao;
+        }
+    }
+
     private enum EstadoGoblin
     {
         Parado,
@@ -64,7 +92,6 @@ public class GoblinIA : MonoBehaviour, IDano
     [SerializeField] private bool atributosPorNivel;
     [SerializeField] private TMP_Text textoNivel;
     [SerializeField] private int vidaAtual = 6;
-    [SerializeField] private float tempoAnimacaoDano = 0.35f;
     [SerializeField] private float tempoParaMorrer = 3f;
 
     [SerializeField] private Image imagemBarraVida;
@@ -103,8 +130,8 @@ public class GoblinIA : MonoBehaviour, IDano
     [SerializeField] private float alcanceAtaque = 1.6f;
     [SerializeField] private LayerMask layersAtaque = ~0;
 
-    [Tooltip("Tempo entre disparar a animacao de ataque e aplicar o dano, pra sincronizar com o golpe da animacao.")]
-    [SerializeField] private float atrasoImpactoAtaque = 0.4f;
+    [Tooltip("Fracao do clipe em que o golpe acerta (0 a 1). Nao altera a duracao da animacao.")]
+    [SerializeField, Range(0f, 1f)] private float pontoImpactoNormalizado = 0.6f;
     [SerializeField] private float cooldownAtaque = 1.4f;
 
 
@@ -134,7 +161,7 @@ public class GoblinIA : MonoBehaviour, IDano
     [SerializeField] private float volumeDano = 1f;
     [SerializeField] private float volumeMorrer = 1f;
 
-    [SerializeField] private GoblinAnimacao animacao;
+    [SerializeField] private Animator animatorIntegrado;
     [SerializeField] private Rigidbody rb;
     [SerializeField] private bool usarNavMeshAgent = true;
     private NavMeshAgent agent;
@@ -197,8 +224,14 @@ public class GoblinIA : MonoBehaviour, IDano
             vidaAtual = vidaMaxima;
         }
 
-        if (animacao == null)
-            animacao = GetComponent<GoblinAnimacao>();
+        if (animatorIntegrado == null)
+            animatorIntegrado = GetComponentInChildren<Animator>(true);
+        if (animatorIntegrado != null)
+        {
+            animatorIntegrado.enabled = true;
+            animatorIntegrado.applyRootMotion = false;
+            animatorIntegrado.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        }
 
         if (rb == null)
             rb = GetComponent<Rigidbody>();
@@ -311,10 +344,9 @@ public class GoblinIA : MonoBehaviour, IDano
         alturaOrigemAtaque = Mathf.Max(0f, alturaOrigemAtaque);
         raioAtaque = Mathf.Max(0.01f, raioAtaque);
         alcanceAtaque = Mathf.Max(0.01f, alcanceAtaque);
-        atrasoImpactoAtaque = Mathf.Max(0f, atrasoImpactoAtaque);
+        pontoImpactoNormalizado = Mathf.Clamp01(pontoImpactoNormalizado);
         vidaMaxima = Mathf.Max(1, vidaMaxima);
         vidaAtual = Mathf.Clamp(vidaAtual, 0, vidaMaxima);
-        tempoAnimacaoDano = Mathf.Max(0f, tempoAnimacaoDano);
         tempoParaMorrer = Mathf.Max(0f, tempoParaMorrer);
         quantidadePontosAuto = Mathf.Max(1, quantidadePontosAuto);
         raioPatrulhaAuto = Mathf.Max(0.1f, raioPatrulhaAuto);
@@ -547,9 +579,9 @@ public class GoblinIA : MonoBehaviour, IDano
         }
 
         PararMovimento();
-        OlharPara(alvoPlayer.position);
+        OlharPara(PosicaoCombate);
 
-        if (DistanciaXZ(transform.position, alvoPlayer.position) <= distanciaIniciarPerseguicao)
+        if (DistanciaXZ(transform.position, PosicaoCombate) <= distanciaIniciarPerseguicao)
             MudarEstado(EstadoGoblin.Perseguindo);
     }
 
@@ -561,15 +593,15 @@ public class GoblinIA : MonoBehaviour, IDano
             return;
         }
 
-        float distancia = DistanciaXZ(transform.position, alvoPlayer.position);
-        if (distancia <= distanciaAtaque)
+        float distancia = DistanciaXZ(transform.position, PosicaoCombate);
+        if (distancia <= DistanciaAtaqueEfetiva)
         {
             MudarEstado(EstadoGoblin.Atacando);
             return;
         }
 
-        MoverPara(alvoPlayer.position, velocidadePerseguicao);
-        OlharPara(alvoPlayer.position);
+        MoverPara(PosicaoCombate, velocidadePerseguicao);
+        OlharPara(PosicaoCombate);
     }
 
     private void AtualizarAtaque()
@@ -581,10 +613,11 @@ public class GoblinIA : MonoBehaviour, IDano
         }
 
         PararMovimento();
-        OlharPara(alvoPlayer.position);
+        OlharPara(PosicaoCombate);
 
-        float distancia = DistanciaXZ(transform.position, alvoPlayer.position);
-        if (distancia > distanciaAtaque)
+        if (rotinaAtaque != null) return;
+        float distancia = DistanciaXZ(transform.position, PosicaoCombate);
+        if (distancia > DistanciaAtaqueEfetiva)
         {
             MudarEstado(distancia <= distanciaIniciarPerseguicao ? EstadoGoblin.Perseguindo : EstadoGoblin.Alerta);
             return;
@@ -598,33 +631,54 @@ public class GoblinIA : MonoBehaviour, IDano
 
     private void IniciarAtaqueParado()
     {
+        aproximacaoCombate.Iniciar(alvoPlayer, alvoPlayer != null ? DistanciaXZ(transform.position, PosicaoCombate) : float.PositiveInfinity);
         if (alvoPlayer == null)
             return;
 
-        proximoAtaque = Time.time + cooldownAtaque;
+        if (animatorIntegrado == null || !animatorIntegrado.isActiveAndEnabled ||
+            !animatorIntegrado.HasState(0, Animator.StringToHash("Base Layer.Ataque")))
+        {
+            Debug.LogError("Goblin: estado Ataque indisponivel no Animator.", this);
+            proximoAtaque = Time.time + Mathf.Max(1f, cooldownAtaque);
+            return;
+        }
         TocarSomUmaVez(somAtacar, volumeAtacar);
 
         if (rotinaAtaque != null)
             StopCoroutine(rotinaAtaque);
 
+        AplicarAnimacaoIntegrada("Ataque");
         rotinaAtaque = StartCoroutine(RotinaAtaqueParado());
     }
 
-    /// <summary>
-    /// Ataque parado: so espera o atraso configurado (pra sincronizar com o
-    /// golpe da animacao) e aplica dano se o player ainda estiver no alcance.
-    /// Nao move o Transform, diferente da investida do Slime.
-    /// </summary>
+    // O Animator e o relogio do golpe: respeita o clipe e sua velocidade real.
     private IEnumerator RotinaAtaqueParado()
     {
-        yield return new WaitForSeconds(atrasoImpactoAtaque);
-
-        rotinaAtaque = null;
-
-        if (morto || estadoAtual != EstadoGoblin.Atacando)
-            yield break;
-
-        ResolverImpactoAtaque();
+        int hash = Animator.StringToHash("Base Layer.Ataque");
+        bool impactoAplicado = false;
+        yield return null;
+        try
+        {
+            while (!morto && estadoAtual == EstadoGoblin.Atacando &&
+                   animatorIntegrado != null && animatorIntegrado.isActiveAndEnabled)
+            {
+                AnimatorStateInfo estado = animatorIntegrado.GetCurrentAnimatorStateInfo(0);
+                if (estado.fullPathHash != hash) break;
+                if (!impactoAplicado && estado.normalizedTime >= pontoImpactoNormalizado)
+                {
+                    impactoAplicado = true;
+                    ResolverImpactoAtaque();
+                }
+                if (estado.normalizedTime >= 1f) break;
+                yield return null;
+            }
+        }
+        finally
+        {
+            rotinaAtaque = null;
+            proximoAtaque = Time.time + cooldownAtaque;
+        }
+        if (!morto && estadoAtual == EstadoGoblin.Atacando) AplicarAnimacaoIntegrada("");
     }
 
     private void ResolverImpactoAtaque()
@@ -632,13 +686,19 @@ public class GoblinIA : MonoBehaviour, IDano
         if (morto || alvoPlayer == null)
             return;
 
-        if (!TentarObterPrimeiroHitAtaque(alvoPlayer, out RaycastHit hit))
+        Collider contatoInicial = ObterContatoInicialAtaque(alvoPlayer);
+        RaycastHit hit = default;
+        if (contatoInicial == null && !TentarObterPrimeiroHitAtaque(alvoPlayer, out hit))
+        {
+            aproximacaoCombate.Errou(distanciaAtaque);
             return;
+        }
 
-        Collider col = hit.collider;
+        Collider col = contatoInicial != null ? contatoInicial : hit.collider;
         if (col == null)
             return;
 
+        aproximacaoCombate.Contato();
         float danoBruto = ObterDano();
         if (Escudo.TentarInterceptarGolpe(col, gameObject, alvoPlayer, danoBruto, out float restante))
         {
@@ -648,6 +708,20 @@ public class GoblinIA : MonoBehaviour, IDano
 
         if (!ColliderBloqueiaMesmoSendoDoPlayer(col) && PertenceAoPlayerAlvo(col, alvoPlayer))
             TentarAplicarDanoNoPlayer(alvoPlayer, danoBruto);
+    }
+
+    private Collider ObterContatoInicialAtaque(Transform alvo)
+    {
+        Vector3 origem = ObterOrigemAtaque();
+        Collider jogador = null;
+        foreach (Collider col in Physics.OverlapSphere(origem, raioAtaque, layersAtaque, QueryTriggerInteraction.Ignore))
+        {
+            if (col == null || PertenceAEsteInimigo(col) || Escudo.IgnorarNoAtaque(col, alvo)) continue;
+            // In overlapping contacts, a blocker takes priority over the player's body.
+            if (ColliderBloqueiaMesmoSendoDoPlayer(col) || !PertenceAoPlayerAlvo(col, alvo)) return col;
+            jogador = col;
+        }
+        return jogador;
     }
 
     private bool TentarObterPrimeiroHitAtaque(Transform playerAlvo, out RaycastHit primeiroHit)
@@ -689,44 +763,9 @@ public class GoblinIA : MonoBehaviour, IDano
 
     private bool TentarAplicarDanoNoPlayer(Transform playerAlvo, float danoConfigurado)
     {
-        if (playerAlvo == null || !float.IsFinite(danoConfigurado) || danoConfigurado <= 0f)
-            return false;
-
-        Component[] componentes = playerAlvo.GetComponentsInChildren<Component>(true);
-        for (int i = 0; i < componentes.Length; i++)
-        {
-            Component componente = componentes[i];
-            if (componente == null || componente == this)
-                continue;
-
-            MethodInfo metodo = componente.GetType().GetMethod(
-                "ReceberDano",
-                BindingFlags.Instance | BindingFlags.Public,
-                null,
-                new[] { typeof(float), typeof(GameObject) },
-                null);
-
-            if (metodo != null)
-            {
-                metodo.Invoke(componente, new object[] { danoConfigurado, gameObject });
-                return true;
-            }
-
-            metodo = componente.GetType().GetMethod(
-                "ReceberDano",
-                BindingFlags.Instance | BindingFlags.Public,
-                null,
-                new[] { typeof(int) },
-                null);
-
-            if (metodo == null)
-                continue;
-
-            metodo.Invoke(componente, new object[] { Mathf.RoundToInt(danoConfigurado) });
-            return true;
-        }
-
-        return false;
+        if (playerAlvo == null || !float.IsFinite(danoConfigurado) || danoConfigurado <= 0f) return false;
+        StatusPlayer status = ObterStatusPlayerEmTransform(playerAlvo);
+        return status != null && status.TentarReceberDano(danoConfigurado, gameObject);
     }
 
     private bool ColliderBloqueiaMesmoSendoDoPlayer(Collider col)
@@ -781,7 +820,9 @@ public class GoblinIA : MonoBehaviour, IDano
 
     private Vector3 ObterOrigemAtaque()
     {
-        if (pontoOrigemAtaque != null)
+        // A raiz fica junto aos pes; referencia-la nao define um ponto de impacto.
+        // Preserve pontos dedicados (mao/arma), mas aplique a altura para a propria raiz.
+        if (pontoOrigemAtaque != null && pontoOrigemAtaque != transform)
             return pontoOrigemAtaque.position;
 
         return transform.position + Vector3.up * alturaOrigemAtaque;
@@ -790,14 +831,19 @@ public class GoblinIA : MonoBehaviour, IDano
     private Vector3 ObterDirecaoAtaque(Transform playerAlvo)
     {
         Vector3 origem = ObterOrigemAtaque();
-        Vector3 direcao = playerAlvo != null
-            ? playerAlvo.position + Vector3.up * alturaOrigemAtaque - origem
-            : ObterFrenteAtaque();
-
-        if (direcao.sqrMagnitude <= 0.0001f)
-            direcao = ObterFrenteAtaque();
-
-        return direcao.normalized;
+        Vector3 ponto = playerAlvo != null ? playerAlvo.position + Vector3.up * alturaOrigemAtaque : origem + ObterFrenteAtaque();
+        if (playerAlvo != null && playerAlvo == alvoPlayer)
+        {
+            Vector3 posicao = PosicaoCombate; // resolve/cacheia o corpo rastreado
+            ponto = posicao + Vector3.up * alturaOrigemAtaque;
+            if (corpoAlvoCache != null && corpoAlvoCache != alvoPlayer)
+            {
+                ponto = corpoAlvoCache.position;
+                if (corpoAlvoCache.GetComponent<Camera>() != null) ponto -= Vector3.up * 0.35f;
+            }
+        }
+        Vector3 direcao = ponto - origem;
+        return direcao.sqrMagnitude > 0.0001f ? direcao.normalized : ObterFrenteAtaque();
     }
 
     private Vector3 ObterFrenteAtaque()
@@ -1038,6 +1084,7 @@ public class GoblinIA : MonoBehaviour, IDano
         {
             agent.isStopped = false;
             agent.speed = velocidade;
+            agent.stoppingDistance = Mathf.Min(agent.stoppingDistance, Mathf.Max(0f, DistanciaAtaqueEfetiva - 0.05f));
             agent.SetDestination(destino);
             OlharPara(destino);
             return;
@@ -1095,6 +1142,7 @@ public class GoblinIA : MonoBehaviour, IDano
         if (estadoAtual == novoEstado)
             return;
 
+        if (estadoAtual == EstadoGoblin.Atacando) CancelarAtaquePendente();
         estadoAtual = novoEstado;
         AtualizarAnimacaoPorEstado();
         AtualizarAudioPorEstado();
@@ -1102,34 +1150,34 @@ public class GoblinIA : MonoBehaviour, IDano
 
     private void AtualizarAnimacaoPorEstado()
     {
-        if (animacao == null)
-            return;
+        if (animatorIntegrado == null)
+            animatorIntegrado = GetComponentInChildren<Animator>(true);
 
         switch (estadoAtual)
         {
             case EstadoGoblin.Patrulhando:
-                animacao.Andar();
+                AplicarAnimacaoIntegrada("Andar");
                 break;
             case EstadoGoblin.Observando:
-                animacao.Parado();
+                AplicarAnimacaoIntegrada("");
                 break;
             case EstadoGoblin.Alerta:
-                animacao.Parado();
+                AplicarAnimacaoIntegrada("");
                 break;
             case EstadoGoblin.Perseguindo:
-                animacao.Correr();
+                AplicarAnimacaoIntegrada("Correr");
                 break;
             case EstadoGoblin.Atacando:
-                animacao.Atacar();
+                AplicarAnimacaoIntegrada(""); // O golpe inicia a animacao, nao a espera entre golpes.
                 break;
             case EstadoGoblin.TomandoDano:
-                animacao.TomarDano();
+                AplicarAnimacaoIntegrada("Dano");
                 break;
             case EstadoGoblin.Morto:
-                animacao.Morrer();
+                AplicarAnimacaoIntegrada("Morto");
                 break;
             default:
-                animacao.Parado();
+                AplicarAnimacaoIntegrada("");
                 break;
         }
     }
@@ -1185,7 +1233,14 @@ public class GoblinIA : MonoBehaviour, IDano
     {
         MudarEstado(EstadoGoblin.TomandoDano);
 
-        yield return new WaitForSeconds(tempoAnimacaoDano);
+        yield return null;
+        int hashDano = Animator.StringToHash("Base Layer.Dano");
+        while (!morto && animatorIntegrado != null && animatorIntegrado.isActiveAndEnabled)
+        {
+            AnimatorStateInfo estado = animatorIntegrado.GetCurrentAnimatorStateInfo(0);
+            if (estado.fullPathHash != hashDano || estado.normalizedTime >= 1f) break;
+            yield return null;
+        }
 
         rotinaDano = null;
         if (!morto)
@@ -1637,7 +1692,7 @@ public class GoblinIA : MonoBehaviour, IDano
             }
         }
 
-        animacao?.Parado();
+        AplicarAnimacaoIntegrada("");
 
         if (QuantidadePontosValidos() == 0 && gerarPontosAutomaticamente)
             GerarPontosDePatrulhaAutomaticos();
@@ -1760,5 +1815,78 @@ public class GoblinIA : MonoBehaviour, IDano
                 if (ganho > 0) membro.ReceberExperiencia(ganho);
             }
         }
+    }
+
+    private void AplicarAnimacaoIntegrada(string estado)
+    {
+        if (animatorIntegrado == null) animatorIntegrado = GetComponentInChildren<Animator>(true);
+        if (animatorIntegrado == null || animatorIntegrado.runtimeAnimatorController == null) return;
+        string nomeEstado = string.IsNullOrEmpty(estado) ? "Parado" : estado;
+        int hash = Animator.StringToHash("Base Layer." + nomeEstado);
+        if (animatorIntegrado.HasState(0, hash)) animatorIntegrado.Play(hash, 0, 0f);
+        foreach (var parametro in animatorIntegrado.parameters)
+        {
+            if (parametro.type != AnimatorControllerParameterType.Bool) continue;
+            switch (parametro.name)
+            {
+                case "Andar":
+                case "Correr":
+                case "Ataque":
+                case "Dano":
+                case "Morto":
+                    animatorIntegrado.SetBool(parametro.nameHash, parametro.name == estado);
+                    break;
+            }
+        }
+    }
+
+    private float DuracaoClipGoblin(string nome, float fallback)
+    {
+        if (animatorIntegrado != null && animatorIntegrado.runtimeAnimatorController != null)
+            foreach (var clip in animatorIntegrado.runtimeAnimatorController.animationClips)
+                if (clip != null && clip.name == nome) return clip.length / Mathf.Max(0.01f, animatorIntegrado.speed);
+        return Mathf.Max(0.01f, fallback);
+    }
+}
+// Shared by melee enemies. A projectile miss must never pull a ranged enemy into melee.
+internal sealed class AproximacaoCorpoACorpo
+{
+    private Transform alvo;
+    private float reducao;
+    private float reducaoAntesGolpe;
+    private float distanciaInicio;
+    private bool resultadoRegistrado;
+    public float Distancia(Transform novoAlvo, float configurada)
+    {
+        AtualizarAlvo(novoAlvo);
+        float baseSegura = Mathf.Max(0.05f, configurada);
+        return Mathf.Max(Mathf.Min(baseSegura, 0.35f), baseSegura - reducao);
+    }
+    private void AtualizarAlvo(Transform novoAlvo)
+    {
+        if (alvo == novoAlvo) return;
+        alvo = novoAlvo;
+        reducao = 0f;
+        resultadoRegistrado = false;
+    }
+    public void Iniciar(Transform novoAlvo, float distanciaAtual = float.PositiveInfinity)
+    {
+        AtualizarAlvo(novoAlvo);
+        reducaoAntesGolpe = reducao;
+        distanciaInicio = distanciaAtual;
+        resultadoRegistrado = false;
+    }
+    public void Errou(float configurada)
+    {
+        if (alvo == null || resultadoRegistrado) return;
+        resultadoRegistrado = true;
+        float ajuste = Mathf.Max(reducao + 0.2f, configurada - distanciaInicio + 0.2f);
+        reducao = Mathf.Min(Mathf.Max(0f, configurada - 0.35f), ajuste);
+    }
+    public void Contato()
+    {
+        // A later collision during the same jump cancels a premature empty probe.
+        reducao = reducaoAntesGolpe;
+        resultadoRegistrado = true;
     }
 }

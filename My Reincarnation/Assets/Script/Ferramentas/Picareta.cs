@@ -495,7 +495,8 @@ public class Picareta : MonoBehaviour, IDano
     private int ObterAtaqueBase()
     {
         GarantirSorteio();
-        return sorteio.ataque > 0 ? sorteio.ataque : Mathf.Max(1, danoPicareta);
+        int baseAtaque = sorteio.ataque > 0 ? sorteio.ataque : Mathf.Max(1, danoPicareta);
+        return baseAtaque + MelhoriaItem.Bonus(this, baseAtaque);
     }
 
     internal static bool ControlaImpacto(Collider contato)

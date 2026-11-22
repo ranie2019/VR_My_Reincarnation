@@ -162,13 +162,13 @@ public class RespawnMonstro : MonoBehaviour
 
         if (config == null)
         {
-            { }
+            Debug.LogWarning("[RespawnMonstro] Nenhuma configuracao de respawn para o id '" + idMonstro + "'. O monstro nao vai reaparecer.", this);
             return;
         }
 
         if (config.prefabRespawn == null)
         {
-            { }
+            Debug.LogWarning("[RespawnMonstro] Configuracao '" + idMonstro + "' sem prefab de respawn.", this);
             return;
         }
 
@@ -190,7 +190,7 @@ public class RespawnMonstro : MonoBehaviour
 
         if (config.prefabRespawn == null)
         {
-            { }
+            Debug.LogWarning("[RespawnMonstro] Prefab de respawn perdido para '" + config.idMonstro + "'.", this);
             yield break;
         }
 
@@ -215,6 +215,34 @@ public class RespawnMonstro : MonoBehaviour
         {
             raposaNova.DefinirPontosPatrulha(pontosPatrulhaOriginais);
             raposaNova.ReiniciarAposRespawn();
+        }
+
+        var goblinNovo = novoMonstro.GetComponent<GoblinIA>();
+        if (goblinNovo != null)
+        {
+            goblinNovo.DefinirPontosPatrulha(pontosPatrulhaOriginais);
+            goblinNovo.ReiniciarAposRespawn();
+        }
+
+        var orcNovo = novoMonstro.GetComponent<OrcIA>();
+        if (orcNovo != null)
+        {
+            orcNovo.DefinirPontosPatrulha(pontosPatrulhaOriginais);
+            orcNovo.ReiniciarAposRespawn();
+        }
+
+        var cogumeloNovo = novoMonstro.GetComponent<CogumeloIA>();
+        if (cogumeloNovo != null)
+        {
+            cogumeloNovo.DefinirPontosPatrulha(pontosPatrulhaOriginais);
+            cogumeloNovo.ReiniciarAposRespawn();
+        }
+
+        var esperitoNovo = novoMonstro.GetComponent<EsperitoDeFogoIA>();
+        if (esperitoNovo != null)
+        {
+            esperitoNovo.DefinirPontosPatrulha(pontosPatrulhaOriginais);
+            esperitoNovo.ReiniciarAposRespawn();
         }
     }
 

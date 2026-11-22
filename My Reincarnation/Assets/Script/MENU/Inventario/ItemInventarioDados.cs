@@ -1,10 +1,22 @@
 using UnityEngine;
 
+/// <summary>Em qual aba do inventario o item aparece (alem do Geral, onde todos aparecem).</summary>
+public enum TipoItemInventario
+{
+    [InspectorName("Equipamento")] Equipamento = 0,
+    [InspectorName("Consumo")] Consumo = 1,
+    [InspectorName("Missao")] Missao = 2
+}
+
 [DisallowMultipleComponent]
 public class ItemInventarioDados : MonoBehaviour
 {
     [SerializeField] private string nomeItem;
     [SerializeField] private GameObject prefabParaStack;
+
+    [Header("Categoria no inventario")]
+    [Tooltip("Aba em que o item aparece alem do Geral (o Geral mostra tudo sempre).")]
+    [SerializeField] private TipoItemInventario tipoNoInventario = TipoItemInventario.Equipamento;
 
     [Header("Flecha / Municao")]
     [SerializeField] private bool ehFlecha;
@@ -18,6 +30,8 @@ public class ItemInventarioDados : MonoBehaviour
         : nomeItem.Trim();
 
     public GameObject PrefabParaStack => prefabParaStack;
+
+    public TipoItemInventario TipoNoInventario => tipoNoInventario;
 
     public bool EhFlecha()
     {

@@ -412,6 +412,11 @@ public class SlotInventario : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
         if (ItemPertenceAOutroSlot(item, "PodeInteragirCom"))
             return false;
 
+        // Aba filtrada do inventario (Equipamento/Consumo/Missao) so aceita itens da propria categoria.
+        if ((itemGuardado == null || interactableTransform != itemGuardado.transform) &&
+            !FiltroCategoriaInventario.PermiteItem(item))
+            return false;
+
         if (inventarioAberto && visivelNaRolagem)
             return true;
 

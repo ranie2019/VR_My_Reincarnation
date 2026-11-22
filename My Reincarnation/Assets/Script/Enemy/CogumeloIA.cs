@@ -1,4 +1,4 @@
-using TMPro;
+﻿using TMPro;
 using System.Collections;
 using System;
 using System.Collections.Generic;
@@ -11,6 +11,10 @@ using UnityEngine.UI;
 [RequireComponent(typeof(Rigidbody), typeof(Animation))]
 public class CogumeloIA : MonoBehaviour, IDano
 {
+    // Ajuste por alvo, apenas em memoria: preserva o valor configurado no Inspector.
+    private readonly AproximacaoCorpoACorpo aproximacaoCombate = new AproximacaoCorpoACorpo();
+    private float DistanciaAtaqueEfetiva => aproximacaoCombate.Distancia(alvoPlayer, distanciaAtaque);
+
     private enum EstadoCogumelo
     {
         Parado,
@@ -566,7 +570,7 @@ public class CogumeloIA : MonoBehaviour, IDano
         }
 
         float distancia = DistanciaXZ(transform.position, alvoPlayer.position);
-        if (distancia <= distanciaAtaque)
+        if (distancia <= DistanciaAtaqueEfetiva)
         {
             MudarEstado(EstadoCogumelo.Atacando);
             return;
@@ -588,7 +592,7 @@ public class CogumeloIA : MonoBehaviour, IDano
         OlharPara(alvoPlayer.position);
 
         float distancia = DistanciaXZ(transform.position, alvoPlayer.position);
-        if (distancia > distanciaAtaque)
+        if (distancia > DistanciaAtaqueEfetiva)
         {
             MudarEstado(distancia <= distanciaIniciarPerseguicao ? EstadoCogumelo.Perseguindo : EstadoCogumelo.Alerta);
             return;
@@ -602,6 +606,7 @@ public class CogumeloIA : MonoBehaviour, IDano
 
     private void IniciarAtaqueParado()
     {
+        aproximacaoCombate.Iniciar(alvoPlayer, alvoPlayer != null ? DistanciaXZ(transform.position, alvoPlayer.position) : float.PositiveInfinity);
         if (alvoPlayer == null)
             return;
 
@@ -616,19 +621,23 @@ public class CogumeloIA : MonoBehaviour, IDano
         yield return new WaitForSeconds(atrasoImpactoAtaque);
         rotinaAtaque = null;
         if (!morto && estadoAtual == EstadoCogumelo.Atacando && TemAlvoVisivel() &&
-            DistanciaXZ(transform.position, alvoPlayer.position) <= distanciaAtaque)
+            DistanciaXZ(transform.position, alvoPlayer.position) <= DistanciaAtaqueEfetiva)
             ResolverImpactoAtaque();
     }
 
     private void ResolverImpactoAtaque()
     {
         if (!TentarObterPrimeiroHitAtaque(alvoPlayer, AlcanceEfetivoAtaque(), out RaycastHit hit))
+        {
+            aproximacaoCombate.Errou(distanciaAtaque);
             return;
+        }
 
         Collider col = hit.collider;
         if (col == null)
             return;
 
+        aproximacaoCombate.Contato();
         float danoBruto = ObterDano();
         if (Escudo.TentarInterceptarGolpe(col, gameObject, alvoPlayer, danoBruto, out float restante))
         {
@@ -1001,6 +1010,7 @@ public class CogumeloIA : MonoBehaviour, IDano
         {
             agent.isStopped = false;
             agent.speed = velocidade;
+            agent.stoppingDistance = Mathf.Min(agent.stoppingDistance, Mathf.Max(0f, DistanciaAtaqueEfetiva - 0.05f));
             agent.SetDestination(destino);
             OlharPara(destino);
             return;

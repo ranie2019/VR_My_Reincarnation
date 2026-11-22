@@ -264,7 +264,7 @@ public class Escudo : MonoBehaviour
             return true;
 
         escudo.GarantirSorteio();
-        restante = Mathf.Max(0f, ataque - escudo.sorteio.defesa);
+        restante = Mathf.Max(0f, ataque - (escudo.sorteio.defesa + MelhoriaItem.Bonus(escudo, escudo.sorteio.defesa)));
         if (restante < ataque)
             escudo.RegistrarImpacto(true);
         return true;
@@ -275,7 +275,7 @@ public class Escudo : MonoBehaviour
         // Slime e Goblin confirmam o ataque no proprio fluxo de combate.
         if (!PodeConcederBonus() || !PodeUsar(jogadorComBonus) ||
             contato.GetComponentInParent<IDano>() is not Component componente ||
-            componente is SlimeIA || componente is GoblinIA || componente is OrcIA || componente is CogumeloIA || componente is TopeiraIA || componente is RaposaIA ||
+            componente is SlimeIA || componente is GoblinIA || componente is OrcIA || componente is CogumeloIA || componente is TopeiraIA || componente is RaposaIA || componente is EsperitoDeFogoIA ||
             EstadoItemInventario.EstaNoInventario(componente))
             return;
 

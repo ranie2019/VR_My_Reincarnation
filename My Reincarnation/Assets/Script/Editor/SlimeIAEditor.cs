@@ -1,7 +1,9 @@
-using UnityEditor;
+﻿using UnityEditor;
 using UnityEngine;
+using System.Collections.Generic;
+using UnityEditor.SceneManagement;
 
-[CustomEditor(typeof(SlimeIA))]
+[CustomEditor(typeof(SlimeIA), true)]
 public sealed class SlimeIAEditor : Editor
 {
     public override void OnInspectorGUI()
@@ -17,6 +19,7 @@ public sealed class SlimeIAEditor : Editor
             "velocidadePerseguicao", "configuracaoMovimento");
         DesenharBloco("Patrulha", "pontosPatrulha", "distanciaChegadaPonto", "tempoObservando",
             "gerarPontosAutomaticamente", "quantidadePontosAuto", "raioPatrulhaAuto");
+        DesenharCopiaPatrulha();
         DesenharBloco("Detecção", "tagPlayer", "raioCampoVisao", "anguloCampoVisao", "layersObstaculo",
             "distanciaIniciarPerseguicao", "alturaOlhos", "pontoOlhos", "configuracaoDeteccao");
         DesenharBloco("Combate", "distanciaAtaque", "danoAtaque", "pontoOrigemAtaque", "alturaOrigemAtaque",
@@ -40,6 +43,64 @@ public sealed class SlimeIAEditor : Editor
         DesenharBloco("Gizmos", "desenharGizmos", "desenharGizmosSempre");
 
         serializedObject.ApplyModifiedProperties();
+    }
+
+    private void DesenharCopiaPatrulha()
+    {
+        SlimeIA origem = (SlimeIA)target;
+        if (EditorUtility.IsPersistent(origem) || !origem.gameObject.scene.IsValid() ||
+            PrefabStageUtility.GetCurrentPrefabStage() != null) return;
+
+        SerializedProperty pontos = serializedObject.FindProperty("pontosPatrulha");
+        bool completa = pontos != null && pontos.arraySize > 0;
+        if (pontos != null)
+            for (int i = 0; i < pontos.arraySize; i++)
+            {
+                Transform ponto = pontos.GetArrayElementAtIndex(i).objectReferenceValue as Transform;
+                if (ponto == null || ponto.gameObject.scene != origem.gameObject.scene ||
+                    ponto == origem.transform || ponto.IsChildOf(origem.transform)) completa = false;
+            }
+
+        var destinos = new List<SlimeIA>();
+        Object prefab = PrefabUtility.GetCorrespondingObjectFromSource(origem);
+        Transform grupo = origem.transform.parent;
+        if (prefab != null && grupo != null)
+            foreach (Transform filho in grupo)
+            {
+                SlimeIA candidato = filho.GetComponent<SlimeIA>();
+                if (candidato != null && candidato != origem &&
+                    PrefabUtility.GetCorrespondingObjectFromSource(candidato) == prefab)
+                    destinos.Add(candidato);
+            }
+
+        EditorGUILayout.HelpBox("Pontos externos da cena nao sao copiados pelo Apply All do prefab. " +
+            "Este botao substitui somente a lista de patrulha dos irmaos do mesmo prefab, incluindo os inativos. " +
+            "Preencha todos os pontos com objetos externos ao monstro. Depois salve a cena.", MessageType.Info);
+        using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode || !completa || destinos.Count == 0))
+        {
+            if (!GUILayout.Button($"Copiar rota para {destinos.Count} Slimes deste grupo")) return;
+        }
+
+        // Commit the source's pending Inspector edit before reading the list.
+        serializedObject.ApplyModifiedProperties();
+        Transform[] rota = origem.ObterPontosPatrulha();
+        Undo.IncrementCurrentGroup();
+        int undo = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName("Copiar rota de patrulha dos Slimes");
+        foreach (SlimeIA destino in destinos)
+        {
+            var so = new SerializedObject(destino);
+            so.Update();
+            SerializedProperty lista = so.FindProperty("pontosPatrulha");
+            lista.arraySize = rota.Length;
+            for (int i = 0; i < rota.Length; i++)
+                lista.GetArrayElementAtIndex(i).objectReferenceValue = rota[i];
+            so.ApplyModifiedProperties(); // Undo and prefab-instance overrides are recorded by Unity.
+        }
+        Undo.CollapseUndoOperations(undo);
+        EditorSceneManager.MarkSceneDirty(origem.gameObject.scene);
+        Debug.Log($"Patrulha: {rota.Length} pontos copiados para {destinos.Count} Slimes do grupo '{grupo.name}'. Salve a cena.", origem);
+        serializedObject.Update();
     }
 
     private void DesenharBloco(string titulo, params string[] campos) =>

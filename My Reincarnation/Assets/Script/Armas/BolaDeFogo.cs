@@ -185,7 +185,7 @@ public class BolaDeFogo : MonoBehaviour, IDano
         deslocamentoVerticalArea = Mathf.Max(0f, deslocamentoVerticalArea);
         volumeSomFogoLoop = Mathf.Clamp01(volumeSomFogoLoop);
         volumeSomExplosao = Mathf.Clamp01(volumeSomExplosao);
-        GarantirComponentes();
+        // Criacao de objetos/componentes fica em Awake e Reset, fora da validacao do Unity.
     }
 
     private void OnDestroy()

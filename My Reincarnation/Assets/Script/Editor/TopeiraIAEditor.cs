@@ -1,4 +1,4 @@
-using UnityEditor;
+﻿using UnityEditor;
 using UnityEngine;
 
 [CustomEditor(typeof(TopeiraIA), true)]
@@ -15,20 +15,19 @@ public class TopeiraIAEditor : Editor
         DesenharBloco("Vida e barra de vida", "vidaMaxima", "vidaAtual", "tempoAnimacaoDano",
             "tempoParaMorrer", "imagemBarraVida", "canvasVida",
             "buscarBarraVidaAutomaticamente", "esconderCanvasAoMorrer");
-        DesenharBloco("Movimento", "rb", "velocidadePatrulha", "velocidadePerseguicao", "ajustarCapsuleAoModelo",
+        DesenharBloco("Movimento", "rb", "velocidadePatrulha", "velocidadePerseguicao",
             "velocidadeRotacao", "camadasSolo", "inclinacaoMaxima", "alturaSondaSolo", "toleranciaSolo",
             "quedaMaxima", "distanciaPassoSeguro", "tempoRotaBloqueada", "deslocamentoMinimo", "distanciaParada");
+        if (target is RaposaIA) DesenharBloco("Ajuste da capsula", "ajustarCapsuleAoModelo");
         DesenharBloco("Patrulha", "pontosPatrulha", "distanciaChegadaPonto", "tempoObservando",
             "gerarPontosAutomaticamente", "quantidadePontosAuto", "raioPatrulhaAuto");
         DesenharBloco("Detecção", "tagPlayer", "raioCampoVisao", "anguloCampoVisao", "layersObstaculo",
             "distanciaIniciarPerseguicao", "tempoMemoriaAlvo", "alturaOlhos", "pontoOlhos");
         DesenharBloco("Combate", "distanciaAtaque", "danoAtaque", "pontoOrigemAtaque", "alturaOrigemAtaque",
             "raioAtaque", "alcanceAtaque", "layersAtaque");
-        DesenharBloco("Investida", "distanciaInvestida", "alturaInvestida", "duracaoInvestida", "atrasoInvestida",
-            "duracaoAnimacaoAtaque", "cooldownAtaque", "raioVerificacaoColisaoInvestida",
+        DesenharBloco("Investida", "distanciaInvestida", "alturaInvestida", "cooldownAtaque", "raioVerificacaoColisaoInvestida",
             "layersBloqueioInvestida", "margemParedeInvestida");
-        if (target is RaposaIA)
-            DesenharBloco("Comportamento da raposa", "chanceAtaqueCauda", "chanceSentar");
+        if (target is TopeiraIA) DesenharBloco("Tempo do salto", "duracaoInvestida", "duracaoRetorno");
         DesenharBloco("Animação", "animator");
         DesenharBloco("Áudio", "audioSource", "somAndar", "somAtacar", "somDano", "somMorrer",
             "volumeAndar", "volumeAtacar", "volumeDano", "volumeMorrer");

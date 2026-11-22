@@ -460,7 +460,8 @@ public class Machado : MonoBehaviour
     private int ObterAtaqueBase()
     {
         GarantirSorteio();
-        return sorteio.ataque > 0 ? sorteio.ataque : AtaquePadrao;
+        int baseAtaque = sorteio.ataque > 0 ? sorteio.ataque : AtaquePadrao;
+        return baseAtaque + MelhoriaItem.Bonus(this, baseAtaque);
     }
 
     internal static bool ControlaImpacto(Collider contato)

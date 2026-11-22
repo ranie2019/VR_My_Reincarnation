@@ -41,6 +41,14 @@ public class PlayerMissoes : MonoBehaviour
     private const int MaximoPadrao = 5;
     private readonly List<LinhaMissao> linhasAtivas = new List<LinhaMissao>();
     private bool inicializado;
+    private readonly HashSet<GerenciadorMissoes> gerenciadoresInscritos = new HashSet<GerenciadorMissoes>();
+
+    private void OnEnable()
+    {
+        InicializarUI();
+        ReconciliarInscricoes();
+        foreach (LinhaMissao linha in linhas) AtualizarLinha(linha);
+    }
 
     private void Awake()
     {
@@ -81,15 +89,12 @@ public class PlayerMissoes : MonoBehaviour
             return;
         }
 
+        if (origem == null && linha.missao == missao) origem = linha.gerenciador;
         DesinscreverLinha(linha);
         linha.missao = missao;
         linha.gerenciador = origem;
 
-        if (origem != null)
-        {
-            origem.OnProgressoAtualizado += OnProgressoAtualizado;
-            origem.OnMissaoProntaParaEntregar += OnMissaoProntaParaEntregar;
-        }
+        ReconciliarInscricoes();
 
         if (!linhasAtivas.Contains(linha))
             linhasAtivas.Add(linha);
@@ -284,11 +289,7 @@ public class PlayerMissoes : MonoBehaviour
             DesinscreverLinha(linhaDestino);
             linhaDestino.missao = origem.missao;
             linhaDestino.gerenciador = origem.gerenciador;
-            if (linhaDestino.gerenciador != null)
-            {
-                linhaDestino.gerenciador.OnProgressoAtualizado += OnProgressoAtualizado;
-                linhaDestino.gerenciador.OnMissaoProntaParaEntregar += OnMissaoProntaParaEntregar;
-            }
+
             origem.missao = null;
             origem.gerenciador = null;
             if (origem.raiz != null) origem.raiz.SetActive(false);
@@ -298,25 +299,12 @@ public class PlayerMissoes : MonoBehaviour
         linhasAtivas.Clear();
         for (int i = 0; i < ocupadas.Count; i++)
             linhasAtivas.Add(linhas[i]);
+        ReconciliarInscricoes();
     }
 
     private void AtualizarVisibilidadeDoPainel()
     {
-        bool possuiMissao = false;
-        for (int i = 0; i < linhas.Length; i++)
-        {
-            if (linhas[i] != null && linhas[i].missao != null)
-            {
-                possuiMissao = true;
-                break;
-            }
-        }
-
-        // O botão Quest controla a abertura/fechamento do painel. Quando uma
-        // missão é aceita, garantimos que o painel possa ser exibido; quando
-        // a última é entregue, não o fechamos para não interferir no menu.
-        if (possuiMissao && painelMissoes != null && painelMissoes.name == "Panel Quest")
-            painelMissoes.SetActive(true);
+        // A aba Quest pertence ao MyMenu. Progresso de missao nao deve abrir outra aba.
     }
 
     // =========================================================
@@ -333,18 +321,46 @@ public class PlayerMissoes : MonoBehaviour
         MostrarMissaoCompleta(missao);
     }
 
+    private void ReconciliarInscricoes()
+    {
+        var desejados = new HashSet<GerenciadorMissoes>();
+        if (isActiveAndEnabled && linhas != null)
+            foreach (LinhaMissao linha in linhas)
+                if (linha != null && linha.missao != null && linha.gerenciador != null)
+                    desejados.Add(linha.gerenciador);
+        foreach (GerenciadorMissoes g in gerenciadoresInscritos)
+            if (g != null && !desejados.Contains(g))
+            {
+                g.OnProgressoAtualizado -= OnProgressoAtualizado;
+                g.OnMissaoProntaParaEntregar -= OnMissaoProntaParaEntregar;
+            }
+        foreach (GerenciadorMissoes g in desejados)
+            if (!gerenciadoresInscritos.Contains(g))
+            {
+                g.OnProgressoAtualizado += OnProgressoAtualizado;
+                g.OnMissaoProntaParaEntregar += OnMissaoProntaParaEntregar;
+            }
+        gerenciadoresInscritos.Clear();
+        gerenciadoresInscritos.UnionWith(desejados);
+    }
+
     private void DesinscreverTodosOsGerenciadores()
     {
-        for (int i = 0; i < linhas.Length; i++)
-            if (linhas[i] != null) DesinscreverLinha(linhas[i]);
+        foreach (GerenciadorMissoes g in gerenciadoresInscritos)
+            if (g != null)
+            {
+                g.OnProgressoAtualizado -= OnProgressoAtualizado;
+                g.OnMissaoProntaParaEntregar -= OnMissaoProntaParaEntregar;
+            }
+        gerenciadoresInscritos.Clear();
+        // Preserva a origem de cada missao para reinscrever ao reativar o jogador.
     }
 
     private void DesinscreverLinha(LinhaMissao linha)
     {
-        if (linha == null || linha.gerenciador == null) return;
-        linha.gerenciador.OnProgressoAtualizado -= OnProgressoAtualizado;
-        linha.gerenciador.OnMissaoProntaParaEntregar -= OnMissaoProntaParaEntregar;
+        if (linha == null) return;
         linha.gerenciador = null;
+        ReconciliarInscricoes();
     }
 
     // =========================================================

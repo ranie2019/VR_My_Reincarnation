@@ -15,6 +15,8 @@ public class InventorySaveData
     public bool possuiDurabilidadeMaxima;
     public float durabilidadeMaxima;
     public bool instanciaCriadaEmRuntime;
+    // Nao serializado: save individual (versao 1) sem origem de cena = clone criado em runtime, nunca um original da cena.
+    [NonSerialized] public bool cloneSemOrigem;
     public int quantidade;
     public int slot;
     public bool estaNoInventario;
@@ -63,6 +65,7 @@ public class InventorySaveData
             origemCenaId = estado != null ? estado.origemCenaId : origemCenaId,
             instanciaIds = new List<string> { id },
             instanciaCriadaEmRuntime = estado != null ? estado.instanciaCriadaEmRuntime : instanciaCriadaEmRuntime,
+            cloneSemOrigem = estado != null && versaoEstadosIndividuais == 1 && string.IsNullOrEmpty(estado.origemCenaId),
             quantidade = 1, slot = slot, estaNoInventario = true,
             durabilidade = estado != null ? estado.durabilidade : durabilidade,
             possuiDurabilidadeMaxima = estado != null ? estado.possuiDurabilidadeMaxima : possuiDurabilidadeMaxima,

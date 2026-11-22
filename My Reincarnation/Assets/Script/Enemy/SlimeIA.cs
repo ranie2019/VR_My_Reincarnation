@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -12,6 +12,10 @@ using Random = UnityEngine.Random;
 [DisallowMultipleComponent]
 public class SlimeIA : MonoBehaviour, IDano
 {
+    // Ajuste por alvo, apenas em memoria: preserva o valor configurado no Inspector.
+    private readonly AproximacaoCorpoACorpo aproximacaoCombate = new AproximacaoCorpoACorpo();
+    private float DistanciaAtaqueEfetiva => aproximacaoCombate.Distancia(alvoPlayer, distanciaAtaque);
+
     private enum EstadoSlime
     {
         Parado,
@@ -96,6 +100,9 @@ public class SlimeIA : MonoBehaviour, IDano
 
     [SerializeField] private float distanciaInvestida = 1.5f;
     [SerializeField] private float alturaInvestida = 0.6f;
+
+    /// <summary>Altura do salto da investida. Subclasses (ex: TartarugaIA) podem sobrescrever.</summary>
+    protected virtual float AlturaInvestidaEfetiva => alturaInvestida;
     [SerializeField] private float duracaoInvestida = 0.35f;
     [SerializeField] private float cooldownAtaque = 1.2f;
     [SerializeField] private float raioVerificacaoColisaoInvestida = 0.35f;
@@ -640,7 +647,7 @@ public class SlimeIA : MonoBehaviour, IDano
         }
 
         float distancia = DistanciaXZ(transform.position, PosicaoAlvo(alvoPlayer));
-        if (distancia <= distanciaAtaque ||
+        if (distancia <= DistanciaAtaqueEfetiva ||
             (ExisteBloqueadorEntreInimigoEPlayer(alvoPlayer, out RaycastHit hitBloqueio) && hitBloqueio.distance <= AlcanceEfetivoAtaque()))
         {
             MudarEstado(EstadoSlime.Atacando);
@@ -672,7 +679,7 @@ public class SlimeIA : MonoBehaviour, IDano
         bool bloqueadorEmAlcance = ExisteBloqueadorEntreInimigoEPlayer(alvoPlayer, out RaycastHit hitBloqueio) &&
                                    hitBloqueio.distance <= AlcanceEfetivoAtaque();
 
-        if (distancia > distanciaAtaque && !bloqueadorEmAlcance)
+        if (distancia > DistanciaAtaqueEfetiva && !bloqueadorEmAlcance)
         {
             MudarEstado(distancia <= distanciaIniciarPerseguicao ? EstadoSlime.Perseguindo : EstadoSlime.Alerta);
             return;
@@ -690,17 +697,15 @@ public class SlimeIA : MonoBehaviour, IDano
         if (!TentarObterPrimeiroHitAtaque(playerAlvo, out RaycastHit primeiroHit))
             return false;
 
+        // So escudo/espada do player antecipam o ataque. Terreno, arvores, paredes e outros objetos no
+        // caminho NAO contam: o Slime so ataca (animacao e som) ao chegar na distancia de ataque.
         if (ColliderBloqueiaMesmoSendoDoPlayer(primeiroHit.collider))
         {
             hitBloqueio = primeiroHit;
             return true;
         }
 
-        if (PertenceAoPlayerAlvo(primeiroHit.collider, playerAlvo))
-            return false;
-
-        hitBloqueio = primeiroHit;
-        return true;
+        return false;
     }
 
     private void IniciarInvestidaAtaque()
@@ -716,7 +721,7 @@ public class SlimeIA : MonoBehaviour, IDano
             direcao = ObterDirecaoHorizontalInvestida();
             if (!movimentoVerde.PreservarArcoInvestida)
                 distancia = Mathf.Min(distancia, DistanciaXZ(inicio, PosicaoAlvo(alvoPlayer)));
-            if (!movimentoVerde.PodeSaltarPara(inicio + direcao * distancia, alturaInvestida))
+            if (!movimentoVerde.PodeSaltarPara(inicio + direcao * distancia, AlturaInvestidaEfetiva))
                 return;
         }
 
@@ -736,6 +741,7 @@ public class SlimeIA : MonoBehaviour, IDano
 
     private IEnumerator InvestidaAtaque(Vector3 direcaoSalto, float distanciaSalto)
     {
+        aproximacaoCombate.Iniciar(alvoPlayer, alvoPlayer != null ? DistanciaXZ(transform.position, PosicaoAlvo(alvoPlayer)) : float.PositiveInfinity);
         if (movimentoVerde != null)
         {
             if (movimentoVerde.PreservarArcoInvestida) yield return InvestidaArcoVermelho(direcaoSalto);
@@ -763,7 +769,7 @@ public class SlimeIA : MonoBehaviour, IDano
             float t = Mathf.Clamp01(tempo / duracao);
 
             Vector3 posicaoHorizontal = Vector3.Lerp(posicaoInicial, posicaoAlvo, t);
-            float alturaPulo = Mathf.Sin(t * Mathf.PI) * alturaInvestida;
+            float alturaPulo = Mathf.Sin(t * Mathf.PI) * AlturaInvestidaEfetiva;
             Vector3 posicaoDesejada = new Vector3(posicaoHorizontal.x, posicaoInicial.y + alturaPulo, posicaoHorizontal.z);
 
             bool bloqueadoNoPasso = MoverInvestidaComColisao(posicaoDesejada, direcao, out RaycastHit hitBloqueioPasso);
@@ -808,7 +814,7 @@ public class SlimeIA : MonoBehaviour, IDano
                 yield return new WaitForFixedUpdate();
                 if (morto || estadoAtual != EstadoSlime.Atacando) break;
                 tempo += Time.fixedDeltaTime;
-                Vector3 alvo = SlimeMovimento.CalcularArco(inicio, direcao, distanciaInvestida, alturaInvestida, tempo / Mathf.Max(0.01f, duracaoInvestida));
+                Vector3 alvo = SlimeMovimento.CalcularArco(inicio, direcao, distanciaInvestida, AlturaInvestidaEfetiva, tempo / Mathf.Max(0.01f, duracaoInvestida));
                 if (movimentoVerde.MoverArco(alvo, out var bloqueio, out bool aterrissou))
                 {
                     if (!aterrissou)
@@ -833,7 +839,7 @@ public class SlimeIA : MonoBehaviour, IDano
         investidaAtaqueEmAndamento = true; impactoAtaqueResolvido = false;
         movimentoVerde.Suspender(true);
         float gravidade = Mathf.Max(0.1f, -Physics.gravity.y);
-        float subida = Mathf.Sqrt(2f * gravidade * Mathf.Max(0f, alturaInvestida));
+        float subida = Mathf.Sqrt(2f * gravidade * Mathf.Max(0f, AlturaInvestidaEfetiva));
         float duracao = Mathf.Max(duracaoInvestida, 2f * subida / gravidade);
         Vector3 velocidadeSalto = direcao * (distancia / Mathf.Max(0.01f, duracao));
         rb.MoveRotation(Quaternion.LookRotation(direcao, Vector3.up));
@@ -1051,6 +1057,7 @@ public class SlimeIA : MonoBehaviour, IDano
         if (col == null || alvoPlayer == null || impactoAtaqueResolvido || Escudo.IgnorarNoAtaque(col, alvoPlayer))
             return;
 
+        aproximacaoCombate.Contato();
         impactoAtaqueResolvido = true;
         float danoBruto = ObterDano();
         if (Escudo.TentarInterceptarGolpe(col, gameObject, alvoPlayer, danoBruto, out float restante))
@@ -1086,7 +1093,10 @@ public class SlimeIA : MonoBehaviour, IDano
             if (contato != null) { ResolverImpactoCollider(contato); return; }
         }
         if (!TentarObterPrimeiroHitAtaque(alvoPlayer, out RaycastHit hit))
+        {
+            aproximacaoCombate.Errou(distanciaAtaque);
             return;
+        }
 
         Collider col = hit.collider;
         if (col == null)
@@ -1515,6 +1525,7 @@ public class SlimeIA : MonoBehaviour, IDano
         {
             agent.isStopped = false;
             agent.speed = velocidade;
+            agent.stoppingDistance = Mathf.Min(agent.stoppingDistance, Mathf.Max(0f, DistanciaAtaqueEfetiva - 0.05f));
             agent.SetDestination(destino);
             OlharPara(destino);
             return;

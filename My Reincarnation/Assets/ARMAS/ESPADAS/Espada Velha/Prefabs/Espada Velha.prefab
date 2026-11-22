@@ -3738,6 +3738,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemInventarioDados
   nomeItem: Espada Velha
   prefabParaStack: {fileID: 8024583501847441683}
+  tipoNoInventario: 0
   ehFlecha: 0
   idTipoFlecha: 
   prefabFlechaParaDisparo: {fileID: 0}
@@ -3756,6 +3757,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ItemPersistente
   tipoItemId: 9891eec797d45634dbf057ab61a81d15
+  idsDeTipoAnteriores: []
   itemId: Espada Velha
   nomeItem: Espada Velha
   prefabReferencia: {fileID: 8024583501847441683}
@@ -3802,16 +3804,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0c3d50f62979452195e3e45e3994e9a7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Espada
-  ataqueMinimo: 1
-  ataqueMaximo: 5
   danoEspada: 2
   multiplicadorForca: 1
   textoAtaqueSorteado: {fileID: 4620781117423205890}
-  durabilidadeMinima: 50
-  durabilidadeMaxima: 100
   vidaMaxima: 50
   vidaAtual: 50
   desgastePorDanoCausado: 1
+  destruirAoZerarDurabilidade: 1
   textoValorAtual: {fileID: 4980296593596153122}
   textoValorTotal: {fileID: 4830393653407817324}
   atributoRestricao: 0

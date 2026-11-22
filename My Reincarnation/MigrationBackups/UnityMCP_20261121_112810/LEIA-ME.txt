@@ -1,0 +1,28 @@
+Transferencia UnityMCP para projeto principal
+Origem: D:\UnityMCP\My_Reincarnation
+Destino: D:\Unity Projetos\VR_My_Reincarnation\My Reincarnation
+
+Pastas sincronizadas: Assets, Packages, ProjectSettings.
+Arquivos novos: 282.
+Arquivos substituidos: 75.
+Arquivos antigos arquivados: 33.
+Arquivos conferidos: 10541. As tres pastas do destino correspondem ao conteudo da origem.
+Backups dos arquivos anteriores: subpasta original.
+Plano completo e hashes SHA-256: plan.json.
+Registro das operacoes: applied.jsonl.
+Resultado da verificacao: result.json.
+
+Library, Temp, Logs, UserSettings, repositorio Git, configuracoes privadas dos agentes e arquivos fora dessas tres pastas nao foram sincronizados.
+O projeto UnityMCP original foi preservado.
+Nao houve teste no Unity/Play apos a transferencia.
+
+Ao abrir:
+1. Abra no Unity Hub o projeto do caminho Destino, usando Unity 6000.3.10f1.
+2. Aguarde a resolucao dos pacotes, importacao e compilacao.
+3. Abra Assets/Scenes/Cena Principal.unity e confira o Console.
+4. Teste o menu, inventario, patrulha dos monstros e dano do Goblin no Quest Link.
+
+Recuperacao:
+O backup original contem somente os arquivos substituidos ou arquivados, nao um projeto inteiro.
+Para desfazer a migracao, e necessario restaurar esses arquivos e retirar os arquivos adicionados listados em plan.json (before = null).
+Preserve quaisquer novas alteracoes realizadas depois desta transferencia antes de restaurar.

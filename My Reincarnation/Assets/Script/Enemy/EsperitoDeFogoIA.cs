@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -10,7 +10,7 @@ using UnityEngine.UI;
 using Random = UnityEngine.Random;
 
 
-public class EsperitoDeFogoIA : MonoBehaviour
+public class EsperitoDeFogoIA : MonoBehaviour, IDano
 {
     public enum Estado
     {
@@ -49,12 +49,41 @@ public class EsperitoDeFogoIA : MonoBehaviour
     public float distanciaAtaque = 1.6f;
 
     [SerializeField] private float velocidadePerseguicao = 4.0f;
-    [SerializeField] private float cooldownAtaque = 1.3f;
+    [SerializeField] private float cooldownAtaque = 5f;
     [SerializeField] private float danoAtaque = 12f;
     [SerializeField] private float tempoAnimacaoAtaque = 0.85f;
 
     [SerializeField, InspectorName("Tempo Para Morrer")] private float tempoParaDestruir = 2f;
 
+    [Tooltip("Id usado no RespawnMonstro e nas missoes. Crie uma configuracao com este id no RespawnMonstro.")]
+    [SerializeField] private string idRespawnMonstro = "Espirito De Fogo";
+    [Tooltip("Se o prefab nao tiver NavMeshAgent, cria um em tempo de execucao para nao atravessar paredes.")]
+    [SerializeField] private bool criarNavMeshAgentSeAusente = true;
+
+
+    [Header("Ataque a distancia")]
+    [SerializeField] private Transform pontoSaidaBolaDeFogo;
+    [SerializeField] private EspiritoBolaDeFogo prefabBolaDeFogo;
+    [SerializeField, Min(0.5f)] private float distanciaMinimaPlayer = 6f;
+    [SerializeField, Min(0.1f)] private float margemRecuo = 0.75f;
+    [SerializeField, Min(0.1f)] private float velocidadeRecuo = 0.75f;
+    [Tooltip("Velocidade da bola no nivel 1, ou velocidade fixa com Atributos Por Nivel desligado.")]
+    [SerializeField, Min(0.1f)] private float velocidadeBolaDeFogo = 8f;
+    [Tooltip("Acrescimo de velocidade do projetil por nivel acima do primeiro.")]
+    [SerializeField, Min(0f)] private float aumentoVelocidadeBolaPorNivel = 0.35f;
+
+    public float DanoBolaDeFogoEfetivo => atributosPorNivel
+        ? SlimeIA.CalcularAtributoPorNivel(nivelMonstro, 5, 3)
+        : Mathf.Max(0f, danoAtaque);
+
+    public float VelocidadeBolaDeFogoEfetiva => Mathf.Max(0.1f, velocidadeBolaDeFogo) +
+        (atributosPorNivel ? (Mathf.Max(1, nivelMonstro) - 1) * Mathf.Max(0f, aumentoVelocidadeBolaPorNivel) : 0f);
+    [SerializeField, Min(0f)] private float atrasoDisparo = 0.35f;
+    private bool recuando, movendo, projetilDisparado;
+    private Vector3 destinoMovimento;
+    private float velocidadeMovimento;
+    private Rigidbody corpo;
+    private SphereCollider esferaCorpo;
 
     // Internos
     private Transform player;
@@ -69,7 +98,50 @@ public class EsperitoDeFogoIA : MonoBehaviour
     private Vector3 ultimaPosicaoConhecida;
     private bool morto;
     public bool Morto => morto;
-    private readonly RecompensaExperiencia recompensa = new RecompensaExperiencia();
+    public float VidaAtual => vidaAtual;
+    public float VidaMaxima => vidaMaxima;
+
+    public float ObterDano() => DanoBolaDeFogoEfetivo;
+    public GameObject ObterDono() => gameObject;
+    public Transform[] ObterPontosPatrulha() => pontosPatrulha;
+
+    public void DefinirPontosPatrulha(Transform[] novosPontos)
+    {
+        pontosPatrulha = novosPontos;
+        indicePontoAtual = -1;
+        EscolherProximoPontoAleatorio();
+    }
+
+    /// <summary>Restaura o estado inicial depois que o RespawnMonstro instancia um novo Espirito.</summary>
+    public void ReiniciarAposRespawn()
+    {
+        recuando = movendo = projetilDisparado = false;
+        recompensa = new RecompensaExperiencia();
+        morto = false;
+        vidaAtual = vidaMaxima;
+        viuJogador = false;
+        timerMemoria = 0f;
+        proximoAtaque = 0f;
+        tempoRestanteAtaque = 0f;
+        tempoRestanteObservando = 0f;
+        fimAnimacaoDano = 0f;
+        animacaoAtual = null;
+        estadoAtual = Estado.Parado;
+
+        if (agent != null)
+        {
+            agent.enabled = true;
+            if (agent.isOnNavMesh) agent.isStopped = false;
+        }
+        if (canvasVida != null) canvasVida.SetActive(true);
+        AtualizarBarraVida();
+
+        EscolherProximoPontoAleatorio();
+        MudarEstado(QuantidadePontosValidos() > 0 ? Estado.Patrulhando : Estado.Parado);
+    }
+    private RecompensaExperiencia recompensa = new RecompensaExperiencia();
+    private GerenciadorMissoes gerenciadorMissoes;
+    private readonly RaycastHit[] hitsAtaque = new RaycastHit[16];
     public int ExperienciaAoMorrer => RecompensaExperiencia.Calcular(nivelMonstro);
 
     private const float VelocidadeRotacao = 8f;
@@ -84,7 +156,11 @@ public class EsperitoDeFogoIA : MonoBehaviour
             vidaAtual = vidaMaxima;
         }
 
+        corpo = GetComponent<Rigidbody>();
+        esferaCorpo = GetComponent<SphereCollider>();
         agent = GetComponent<NavMeshAgent>();
+        if (agent == null && criarNavMeshAgentSeAusente)
+            agent = gameObject.AddComponent<NavMeshAgent>();
         ConfigurarAnimacao();
 
         if (agent != null)
@@ -111,6 +187,7 @@ public class EsperitoDeFogoIA : MonoBehaviour
     protected void Update()
     {
         if (morto) return;
+        if (Time.time < fimAnimacaoDano) { PararMovimento(); return; }
 
         // Mem�ria do jogador
         if (viuJogador)
@@ -188,37 +265,77 @@ public class EsperitoDeFogoIA : MonoBehaviour
         }
     }
 
+    // Mantém distância: este estado nunca avança em direção ao jogador.
     private void ExecutarPerseguicao()
     {
-        if (player == null) return;
-
-        float dist = DistanciaXZ(transform.position, player.position);
-
-        if (dist <= distanciaAtaque && Time.time >= proximoAtaque)
+        if (player == null) { PararMovimento(); return; }
+        Vector3 alvo = PosicaoAlvo();
+        float dist = DistanciaXZ(transform.position, alvo);
+        recuando = dist < distanciaMinimaPlayer || (recuando && dist < distanciaMinimaPlayer + margemRecuo);
+        if (recuando)
         {
-            MudarEstado(Estado.Atacando);
+            Vector3 afastar = transform.position - alvo; afastar.y = 0f;
+            if (afastar.sqrMagnitude < 0.001f) afastar = -transform.forward;
+            MoverPara(transform.position + afastar.normalized * 2f, velocidadeRecuo);
+            OlharPara(alvo);
             return;
         }
-
-        Vector3 destino = viuJogador ? player.position : ultimaPosicaoConhecida;
-        MoverPara(destino, velocidadePerseguicao);
+        PararMovimento(); OlharPara(alvo);
+        if (dist <= distanciaAtaque && Time.time >= proximoAtaque && PodeVerJogador() && prefabBolaDeFogo != null)
+            MudarEstado(Estado.Atacando);
     }
 
     private void ExecutarAtaque()
     {
         PararMovimento();
-
-        if (player != null)
-            OlharPara(player.position);
-
+        if (player == null || DistanciaXZ(transform.position, PosicaoAlvo()) < distanciaMinimaPlayer)
+        {
+            proximoAtaque = Time.time + cooldownAtaque;
+            MudarEstado(Estado.Perseguindo); return;
+        }
+        OlharPara(PosicaoAlvo());
         tempoRestanteAtaque -= Time.deltaTime;
-
+        float duracao = DuracaoAtaque();
+        if (!projetilDisparado && duracao - tempoRestanteAtaque >= Mathf.Min(atrasoDisparo, duracao))
+        {
+            projetilDisparado = true;
+            LancarBolaDeFogo();
+        }
         if (tempoRestanteAtaque <= 0f)
         {
-            TentarAplicarDanoNoPlayer();
             proximoAtaque = Time.time + cooldownAtaque;
             MudarEstado(Estado.Perseguindo);
         }
+    }
+
+    private float DuracaoAtaque()
+    {
+        if (anim != null && anim.runtimeAnimatorController != null)
+            foreach (var clip in anim.runtimeAnimatorController.animationClips)
+                if (clip.name == "Ataque") return clip.length / Mathf.Max(0.01f, anim.speed);
+        return Mathf.Max(0.1f, tempoAnimacaoAtaque);
+    }
+
+    private Vector3 PosicaoAlvo()
+    {
+        if (player == null) return transform.position;
+        var avatar = player.GetComponent<AvatarBody>();
+        if (avatar != null && avatar.corpoAvatar != null) return avatar.corpoAvatar.position;
+        var camera = player.GetComponentInChildren<Camera>();
+        return camera != null ? camera.transform.position - Vector3.up * 0.35f : player.position + Vector3.up;
+    }
+
+    private void LancarBolaDeFogo()
+    {
+        if (morto || player == null || prefabBolaDeFogo == null || !PodeVerJogador()) return;
+        Vector3 destino = PosicaoAlvo();
+        if (Vector3.Distance(transform.position, destino) > distanciaAtaque) return;
+        Vector3 origem = pontoSaidaBolaDeFogo != null ? pontoSaidaBolaDeFogo.position : transform.position + Vector3.up * AlturaOlhos;
+        // Confere também o trecho entre o corpo e a boca: não cria o projétil atrás de uma parede.
+        Vector3 olho = transform.position + Vector3.up * AlturaOlhos;
+        if (LinhaBloqueada(olho, origem)) return;
+        var bola = Instantiate(prefabBolaDeFogo, origem, Quaternion.LookRotation(destino - origem));
+        bola.Inicializar(gameObject, player, destino, DanoBolaDeFogoEfetivo, VelocidadeBolaDeFogoEfetiva, distanciaAtaque + 2f);
     }
 
     private void MudarEstado(Estado novoEstado)
@@ -233,7 +350,8 @@ public class EsperitoDeFogoIA : MonoBehaviour
         switch (novoEstado)
         {
             case Estado.Atacando:
-                tempoRestanteAtaque = tempoAnimacaoAtaque;
+                projetilDisparado = false;
+                tempoRestanteAtaque = DuracaoAtaque();
                 AnimarAtacar();
                 TocarSom(somAtacar, volumeAtacar);
                 break;
@@ -259,7 +377,7 @@ public class EsperitoDeFogoIA : MonoBehaviour
                 break;
 
             case Estado.Perseguindo:
-                AnimarCorrer();
+                if (movendo) AnimarAndar(); else AnimarParado();
                 break;
 
             case Estado.Observando:
@@ -289,7 +407,11 @@ public class EsperitoDeFogoIA : MonoBehaviour
         if (vidaAtual > 0f)
         {
             TocarSom(somDano, volumeDano);
-            if (estadoAtual != Estado.Atacando)
+            if (estadoAtual == Estado.Atacando)
+            {
+                proximoAtaque = Time.time + cooldownAtaque;
+                MudarEstado(Estado.Perseguindo);
+            }
             {
                 fimAnimacaoDano = Time.time + tempoAnimacaoDano;
                 AnimarTomarDano();
@@ -313,13 +435,13 @@ public class EsperitoDeFogoIA : MonoBehaviour
         }
     }
 
-    private void TentarAplicarDanoNoPlayer()
+    private void NotificarMissaoDeMorte()
     {
-        if (player == null) return;
-        if (DistanciaXZ(transform.position, player.position) > distanciaAtaque + 0.4f) return;
-
-        // Coloque aqui a chamada real do sistema de dano do player
-        // Ex: player.GetComponent<StatusPlayer>()?.ReceberDano(danoAtaque);
+        if (string.IsNullOrWhiteSpace(idRespawnMonstro)) return;
+        if (gerenciadorMissoes == null)
+            gerenciadorMissoes = FindFirstObjectByType<GerenciadorMissoes>();
+        if (gerenciadorMissoes != null)
+            gerenciadorMissoes.NotificarInimigoMorto(idRespawnMonstro);
     }
 
     private void Morrer()
@@ -337,6 +459,10 @@ public class EsperitoDeFogoIA : MonoBehaviour
         AnimarMorrer();
         TocarSom(somMorrer, volumeMorrer);
         recompensa.EntregarExperiencia(ExperienciaAoMorrer);
+        NotificarMissaoDeMorte();
+
+        if (RespawnMonstro.Instancia != null)
+            RespawnMonstro.Instancia.AgendarRespawn(idRespawnMonstro, transform.position, transform.rotation, pontosPatrulha);
 
         if (esconderCanvasAoMorrer && canvasVida != null)
             canvasVida.SetActive(false);
@@ -350,29 +476,42 @@ public class EsperitoDeFogoIA : MonoBehaviour
 
     private void MoverPara(Vector3 destino, float velocidade)
     {
+        movendo = true; destinoMovimento = destino; velocidadeMovimento = Mathf.Max(0f, velocidade);
         if (agent != null && agent.enabled && agent.isOnNavMesh)
-        {
-            agent.isStopped = false;
-            agent.speed = velocidade;
-            agent.SetDestination(destino);
-            OlharPara(destino);
-            return;
-        }
+        { agent.isStopped = false; agent.speed = velocidadeMovimento; agent.SetDestination(destino); }
+        if (!recuando) OlharPara(destino);
+    }
 
-        Vector3 pos = transform.position;
-        Vector3 dest = new Vector3(destino.x, pos.y, destino.z);
-        transform.position = Vector3.MoveTowards(pos, dest, velocidade * Time.deltaTime);
-        OlharPara(dest);
+    private void FixedUpdate()
+    {
+        if (morto || !movendo || (agent != null && agent.enabled && agent.isOnNavMesh)) return;
+        Vector3 delta = destinoMovimento - transform.position; delta.y = 0f;
+        float passo = Mathf.Min(delta.magnitude, velocidadeMovimento * Time.fixedDeltaTime);
+        if (passo < 0.0001f) return;
+        Vector3 direcao = delta.normalized;
+        Vector3 centro = esferaCorpo != null ? esferaCorpo.bounds.center : transform.position + Vector3.up * AlturaOlhos;
+        float raio = esferaCorpo != null ? Mathf.Max(0.05f, esferaCorpo.bounds.extents.x * 0.95f) : 0.4f;
+        int n = Physics.SphereCastNonAlloc(centro, raio, direcao, hitsAtaque, passo + 0.05f, ~0, QueryTriggerInteraction.Ignore);
+        if (n == hitsAtaque.Length) { PararMovimento(); return; }
+        for (int i = 0; i < n; i++)
+        {
+            var h = hitsAtaque[i];
+            if (h.collider.transform.IsChildOf(transform) || h.collider.transform == transform || h.normal.y >= 0.7f) continue;
+            PararMovimento(); return;
+        }
+        Vector3 proxima = transform.position + direcao * passo;
+        if (corpo != null) corpo.MovePosition(proxima); else transform.position = proxima;
     }
 
     private void PararMovimento()
     {
-        if (agent != null && agent.enabled)
-        {
-            agent.isStopped = true;
-            if (agent.hasPath) agent.ResetPath();
-        }
+        movendo = false;
+        if (agent != null && agent.enabled && agent.isOnNavMesh)
+        { agent.isStopped = true; if (agent.hasPath) agent.ResetPath(); }
+        if (corpo != null && !corpo.isKinematic) corpo.linearVelocity = new Vector3(0f, corpo.linearVelocity.y, 0f);
     }
+
+    private void OnDisable() { movendo = false; recuando = false; }
 
     private void OlharPara(Vector3 alvo)
     {
@@ -451,7 +590,7 @@ public class EsperitoDeFogoIA : MonoBehaviour
         if (player == null) return false;
 
         Vector3 origem = transform.position + Vector3.up * AlturaOlhos;
-        Vector3 dir = player.position - origem;
+        Vector3 dir = PosicaoAlvo() - origem;
         float dist = dir.magnitude;
         if (dist > distanciaVisao) return false;
 
@@ -464,12 +603,23 @@ public class EsperitoDeFogoIA : MonoBehaviour
                 return false;
         }
 
-        if (Physics.Raycast(origem, dir.normalized, out RaycastHit hit, dist, layerObstaculos))
+        return !LinhaBloqueada(origem, PosicaoAlvo());
+    }
+
+    private bool LinhaBloqueada(Vector3 origem, Vector3 destino)
+    {
+        Vector3 delta = destino - origem;
+        if (delta.sqrMagnitude < 0.0001f) return false;
+        int n = Physics.RaycastNonAlloc(origem, delta.normalized, hitsAtaque, delta.magnitude, ~0, QueryTriggerInteraction.Ignore);
+        if (n == hitsAtaque.Length) return true;
+        for (int i = 0; i < n; i++)
         {
-            if (hit.transform != player && !hit.collider.CompareTag(tagPlayer))
-                return false;
+            var t = hitsAtaque[i].collider.transform;
+            if (t == transform || t.IsChildOf(transform)) continue;
+            if (player != null && (t == player || t.IsChildOf(player))) continue;
+            return true;
         }
-        return true;
+        return false;
     }
 
     #endregion
@@ -585,6 +735,8 @@ public class EsperitoDeFogoIA : MonoBehaviour
             return;
 
         animacaoAtual = estado;
+        int hash = Animator.StringToHash("Base Layer." + estado);
+        if (anim.HasState(0, hash)) anim.Play(hash, 0, 0f);
         anim.SetBool("Andar", estado == "Andar");
         if (temCorrer)
             anim.SetBool("Correr", estado == "Correr");

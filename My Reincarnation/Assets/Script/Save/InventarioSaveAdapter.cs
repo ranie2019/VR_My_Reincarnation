@@ -1268,8 +1268,9 @@ public class InventarioSaveAdapter : MonoBehaviour, IInventarioSalvavel
         if (prefab == null)
             return false;
 
+        // Todo original de cena recebe origem em SaveManager.Start; save individual sem origem e um clone.
         return quantidade > 1 ||
-               (dataInstancia != null && dataInstancia.instanciaCriadaEmRuntime);
+               (dataInstancia != null && (dataInstancia.instanciaCriadaEmRuntime || dataInstancia.cloneSemOrigem));
     }
 
 #if UNITY_EDITOR

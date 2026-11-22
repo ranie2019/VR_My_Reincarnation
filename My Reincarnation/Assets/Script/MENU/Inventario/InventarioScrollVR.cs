@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -12,6 +13,15 @@ public class InventarioScrollVR : MonoBehaviour
     [SerializeField, Min(1)] private int colunas = 4;
     [SerializeField, Min(1)] private int linhasVisiveis = 3;
     [SerializeField, Min(0)] private int linhaInicial = 0;
+
+    // Lista de exibicao das abas do inventario (null = aba Geral: todos os slots, posicoes originais).
+    private List<SlotInventario> listaExibicao;
+
+    public event System.Action PaginaAtualizada;
+
+    public int Colunas => Mathf.Max(1, colunas);
+    public int LinhasVisiveis => Mathf.Max(1, linhasVisiveis);
+    public SlotInventario[] Slots => slots;
 
     private SlotPose[] posicoesOriginais;
     private SlotPose[] posicoesVisiveis;
@@ -55,6 +65,28 @@ public class InventarioScrollVR : MonoBehaviour
         AtualizarPagina();
     }
 
+    /// <summary>Define quais slots aparecem e em que ordem (de cima para baixo). Null volta ao inventario completo.</summary>
+    public void DefinirListaExibicao(List<SlotInventario> lista, bool voltarAoTopo)
+    {
+        listaExibicao = lista;
+        if (voltarAoTopo)
+            linhaInicial = 0;
+        AtualizarPagina();
+    }
+
+    /// <summary>Posicao no mundo de uma celula da janela visivel (0 = canto superior esquerdo).</summary>
+    public bool ObterPosicaoVisivelMundo(int indiceVisual, out Vector3 posicao)
+    {
+        posicao = Vector3.zero;
+        GarantirPosicoesCapturadas();
+        if (posicoesVisiveis == null || indiceVisual < 0 || indiceVisual >= posicoesVisiveis.Length || !posicoesVisiveis[indiceVisual].Valida)
+            return false;
+        if (slots == null || slots.Length == 0 || slots[0] == null || slots[0].transform.parent == null)
+            return false;
+        posicao = slots[0].transform.parent.TransformPoint(posicoesVisiveis[indiceVisual].LocalPosition);
+        return true;
+    }
+
     public void ProximaPagina()
     {
         RolarBaixo();
@@ -73,6 +105,10 @@ public class InventarioScrollVR : MonoBehaviour
         if (slots == null || slots.Length == 0)
             return;
 
+        List<SlotInventario> fonte = listaExibicao;
+        int totalFonte = fonte != null ? fonte.Count : slots.Length;
+
+        // Esconde primeiro todos os slots; os da janela atual sao reexibidos abaixo.
         for (int i = 0; i < slots.Length; i++)
         {
             SlotInventario slot = slots[i];
@@ -84,11 +120,11 @@ public class InventarioScrollVR : MonoBehaviour
         }
 
         int primeiroSlotVisivel = linhaInicial * colunas;
-        int ultimoSlotVisivel = Mathf.Min(primeiroSlotVisivel + QuantidadeSlotsVisiveis(), slots.Length);
+        int ultimoSlotVisivel = Mathf.Min(primeiroSlotVisivel + QuantidadeSlotsVisiveis(), totalFonte);
 
         for (int i = primeiroSlotVisivel; i < ultimoSlotVisivel; i++)
         {
-            SlotInventario slot = slots[i];
+            SlotInventario slot = fonte != null ? fonte[i] : slots[i];
             if (slot == null)
                 continue;
 
@@ -100,6 +136,8 @@ public class InventarioScrollVR : MonoBehaviour
             MoverSlotParaPosicaoVisivel(slot.transform, indiceVisual);
             slot.SetVisivelNaRolagem(true);
         }
+
+        PaginaAtualizada?.Invoke();
     }
 
     private void NormalizarConfiguracao()
@@ -210,10 +248,11 @@ public class InventarioScrollVR : MonoBehaviour
 
     private int CalcularTotalLinhas()
     {
-        if (slots == null || slots.Length == 0)
+        int total = listaExibicao != null ? listaExibicao.Count : (slots != null ? slots.Length : 0);
+        if (total == 0)
             return 0;
 
-        return Mathf.CeilToInt(slots.Length / (float)Mathf.Max(1, colunas));
+        return Mathf.CeilToInt(total / (float)Mathf.Max(1, colunas));
     }
 
     private int CalcularMaxLinhaInicial()

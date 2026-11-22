@@ -1,4 +1,4 @@
-using TMPro;
+﻿using TMPro;
 using System.Collections;
 using System;
 using System.Collections.Generic;
@@ -11,6 +11,10 @@ using UnityEngine.UI;
 [RequireComponent(typeof(Rigidbody), typeof(Animator))]
 public class OrcIA : MonoBehaviour, IDano
 {
+    // Ajuste por alvo, apenas em memoria: preserva o valor configurado no Inspector.
+    private readonly AproximacaoCorpoACorpo aproximacaoCombate = new AproximacaoCorpoACorpo();
+    private float DistanciaAtaqueEfetiva => aproximacaoCombate.Distancia(alvoPlayer, distanciaAtaque);
+
     private enum EstadoOrc
     {
         Parado,
@@ -73,6 +77,7 @@ public class OrcIA : MonoBehaviour, IDano
     [SerializeField] private float raioCampoVisao = 8f;
     [SerializeField, Range(1f, 360f)] private float anguloCampoVisao = 120f;
     [SerializeField] private LayerMask layersObstaculo = ~0;
+    [Tooltip("(Sem uso) Substituido pela area de ataque a distancia (Distancia Maxima Ataque3).")]
     [SerializeField] private float distanciaIniciarPerseguicao = 7f;
 
     [SerializeField] private float velocidadePerseguicao = 2.6f;
@@ -95,19 +100,22 @@ public class OrcIA : MonoBehaviour, IDano
     [Tooltip("Tempo entre disparar a animacao de ataque e aplicar o dano, pra sincronizar com o golpe da animacao.")]
     [SerializeField] private float atrasoImpactoAtaque = 0.4f;
     [SerializeField] private float cooldownAtaque = 1.4f;
+    [Tooltip("(Sem uso) A area de ataque curto agora e o Distancia Ataque; o ataque 3 vale de Distancia Ataque ate Distancia Maxima Ataque3.")]
     [SerializeField, Min(0f)] private float distanciaMinimaAtaque3 = 2.5f;
+    [Tooltip("Raio da area de ataque a DISTANCIA: ali o Orc so usa o Ataque3 (bola de fogo). Deve ser menor que o Raio Campo Visao.")]
     [SerializeField, Min(0f)] private float distanciaMaximaAtaque3 = 7f;
+    [Tooltip("Tempo minimo, em segundos, entre dois Ataque3.")]
+    [SerializeField, Min(0f)] private float cooldownAtaque3 = 5f;
     [SerializeField, Min(0f)] private float atrasoImpactoAtaque2 = 0.65f;
     [SerializeField, Min(0f)] private float atrasoImpactoAtaque3 = 0.9f;
 
     private enum Golpe { Rapido, Pesado, Distancia }
 
-    private Golpe ultimoGolpe = Golpe.Pesado;
+    private float proximoAtaque3;
 
+    // Area de ataque a distancia: depois do alcance curto (Distancia Ataque) ate Distancia Maxima Ataque3.
     private bool PodeUsarAtaque3(float distancia) =>
-        distancia > distanciaAtaque && distancia >= distanciaMinimaAtaque3 && distancia <= distanciaMaximaAtaque3;
-
-    private bool PodeAtacar(float distancia) => distancia <= distanciaAtaque || PodeUsarAtaque3(distancia);
+        distancia > DistanciaAtaqueEfetiva && distancia <= distanciaMaximaAtaque3;
 
 
     [SerializeField] private string idRespawnMonstro = "Orc";
@@ -137,7 +145,201 @@ public class OrcIA : MonoBehaviour, IDano
     [SerializeField] private float volumeMorrer = 1f;
 
     [SerializeField] private Animator animacao;
-    [SerializeField] private OrcAnimationProfile perfilAnimacoes;
+    // Optional animation integration. Enabled only on migrated configured prefabs.
+    [SerializeField] private bool usarAnimacoesIntegradas;
+    [SerializeField] private Transform boca;
+    [SerializeField] private Transform cabeca;
+    [SerializeField] private Transform machado;
+    [SerializeField] private BolaDeFogo projetil;
+    [Tooltip("Onde a bola de fogo do Ataque3 nasce. Se vazio usa a Boca; se tambem vazio, um ponto a frente do Orc.")]
+    [SerializeField] private Transform pontoBolaDeFogo;
+    private Transform alvoAnimacao;
+    private string ataqueAnimacao;
+    private float fimAtaqueAnimacao;
+    private bool soproPendente;
+    private bool soltouMachado;
+    private Transform paiMachado;
+    private Vector3 posicaoMachado, escalaMachado;
+    private Quaternion rotacaoMachado;
+    private Rigidbody corpoMachado;
+
+    public bool BloquearOlhar => ataqueAnimacao == "Ataque2" && Time.time < fimAtaqueAnimacao;
+    public bool EmAtaque => Time.time < fimAtaqueAnimacao;
+
+    private void InicializarAnimacoesIntegradas()
+    {
+        if (!usarAnimacoesIntegradas || machado == null) return;
+        paiMachado = machado.parent;
+        posicaoMachado = machado.localPosition;
+        rotacaoMachado = machado.localRotation;
+        escalaMachado = machado.localScale;
+    }
+
+    public void PrepararAtaque(string estado, Transform jogador, float duracao)
+    {
+        ataqueAnimacao = estado;
+        alvoAnimacao = jogador;
+        fimAtaqueAnimacao = Time.time + duracao;
+        soproPendente = estado == "Ataque3";
+    }
+
+    public void CancelarAtaque()
+    {
+        soproPendente = false;
+        ataqueAnimacao = null;
+        alvoAnimacao = null;
+        fimAtaqueAnimacao = 0f;
+    }
+
+    // Keep AnimationEvent names unchanged so existing clips keep working.
+    public void EventoSoproOrc()
+    {
+        if (!soproPendente || Morto) return;
+        soproPendente = false;
+        LancarBolaDeFogo();
+    }
+
+    private Transform ObterPontoBolaDeFogo()
+    {
+        if (pontoBolaDeFogo != null) return pontoBolaDeFogo;
+        if (boca != null) return boca;
+        return pontoOrigemAtaque;
+    }
+
+    private Vector3 PosicaoBolaDeFogo()
+    {
+        Transform ponto = ObterPontoBolaDeFogo();
+        return ponto != null
+            ? ponto.position
+            : transform.position + Vector3.up * alturaOrigemAtaque + transform.forward * 0.6f;
+    }
+
+    // Cria a bola de fogo no ponto configurado e a lanca na direcao do jogador.
+    private void LancarBolaDeFogo()
+    {
+        if (alvoPlayer == null) return;
+        float distancia = DistanciaXZ(transform.position, alvoPlayer.position);
+        DispararProjetilSopro(alvoPlayer, alturaOrigemAtaque, ObterDano(),
+            Mathf.Max(distanciaMaximaAtaque3, distancia) + 2f, raioAtaque, layersAtaque);
+    }
+
+    private void DispararProjetilSopro(Transform jogador, float alturaAlvo, float dano,
+        float alcance, float raio, LayerMask camadas)
+    {
+        if (projetil == null || jogador == null) return;
+        Vector3 origem = PosicaoBolaDeFogo();
+        Vector3 direcao = (jogador.position + Vector3.up * alturaAlvo - origem).normalized;
+        if (direcao.sqrMagnitude < 0.0001f) return;
+        var bola = Instantiate(projetil, origem, Quaternion.LookRotation(direcao));
+        bola.Lancar(direcao, gameObject);
+        // The projectile hosts its own coroutine: the shot survives owner death/disable.
+        bola.StartCoroutine(RotinaVooSopro(bola, gameObject, jogador,
+            direcao, dano, alcance, raio, camadas));
+    }
+
+    private static IEnumerator RotinaVooSopro(BolaDeFogo visual, GameObject dono,
+        Transform alvo, Vector3 direcao, float dano, float restante, float raio, LayerMask camadas)
+    {
+        var corpo = visual.GetComponent<Rigidbody>();
+        if (corpo != null)
+        {
+            corpo.linearVelocity = Vector3.zero;
+            corpo.angularVelocity = Vector3.zero;
+            corpo.useGravity = false;
+            corpo.constraints = RigidbodyConstraints.FreezeAll;
+        }
+        foreach (var col in visual.GetComponentsInChildren<Collider>()) col.enabled = false;
+        var esperaFisica = new WaitForFixedUpdate();
+        while (visual != null && !visual.JaExplodiu)
+        {
+            yield return esperaFisica;
+            if (visual == null || visual.JaExplodiu) yield break;
+            Transform voo = visual.transform;
+            float passo = Mathf.Min(restante, 12f * Time.fixedDeltaTime);
+            var hits = Physics.SphereCastAll(voo.position, raio, direcao, passo, camadas,
+                QueryTriggerInteraction.Ignore);
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (var hit in hits)
+            {
+                if (hit.collider.transform.IsChildOf(voo) ||
+                    (dono != null && hit.collider.transform.IsChildOf(dono.transform)) ||
+                    Escudo.IgnorarNoAtaque(hit.collider, alvo)) continue;
+                voo.position += direcao * hit.distance;
+                if (alvo != null)
+                {
+                    var status = alvo.GetComponentInChildren<StatusPlayer>(true);
+                    if (Escudo.TentarInterceptarGolpe(hit.collider, dono, alvo, dano, out float restanteDano))
+                    {
+                        if (status != null) status.TentarReceberDano(restanteDano, dono);
+                    }
+                    else if (hit.collider.transform.IsChildOf(alvo) &&
+                        hit.collider.GetComponentInParent<Espada>() == null)
+                    {
+                        if (status != null) status.TentarReceberDano(dano, dono);
+                    }
+                }
+                visual.Explodir();
+                yield break;
+            }
+            voo.position += direcao * passo;
+            restante -= passo;
+            if (restante <= .001f)
+            {
+                visual.Explodir();
+                yield break;
+            }
+        }
+    }
+
+    private void LateUpdate()
+    {
+        if (!usarAnimacoesIntegradas || ataqueAnimacao != "Ataque3" || !EmAtaque ||
+            alvoAnimacao == null || cabeca == null || boca == null) return;
+        Vector3 direcao = alvoAnimacao.position + Vector3.up * 1.1f - boca.position;
+        float pitch = -Mathf.Atan2(direcao.y, new Vector2(direcao.x, direcao.z).magnitude) * Mathf.Rad2Deg;
+        cabeca.rotation = Quaternion.AngleAxis(Mathf.Clamp(pitch, -20f, 20f), transform.right) * cabeca.rotation;
+    }
+
+    public void EventoSoltarMachadoOrc()
+    {
+        if (!usarAnimacoesIntegradas || !Morto || soltouMachado || machado == null) return;
+        soltouMachado = true;
+        machado.SetParent(null, true);
+        corpoMachado = machado.GetComponent<Rigidbody>();
+        if (corpoMachado == null) corpoMachado = machado.gameObject.AddComponent<Rigidbody>();
+        corpoMachado.isKinematic = false;
+        corpoMachado.useGravity = true;
+        corpoMachado.mass = 5f;
+        corpoMachado.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        foreach (var col in machado.GetComponentsInChildren<Collider>())
+            foreach (var proprio in GetComponentsInChildren<Collider>())
+                Physics.IgnoreCollision(col, proprio);
+        corpoMachado.linearVelocity = transform.right * .45f;
+        corpoMachado.angularVelocity = transform.forward * 1.8f;
+    }
+
+    private void ReiniciarAnimacoesIntegradas()
+    {
+        CancelarAtaque();
+        if (!soltouMachado || machado == null) return;
+        if (corpoMachado != null)
+        {
+            corpoMachado.linearVelocity = Vector3.zero;
+            corpoMachado.angularVelocity = Vector3.zero;
+            corpoMachado.isKinematic = true;
+        }
+        machado.SetParent(paiMachado, false);
+        machado.localPosition = posicaoMachado;
+        machado.localRotation = rotacaoMachado;
+        machado.localScale = escalaMachado;
+        soltouMachado = false;
+    }
+
+    private void OnDestroy()
+    {
+        if (soltouMachado && machado != null) Destroy(machado.gameObject, 6f);
+    }
+
     [SerializeField] private Rigidbody rb;
     [SerializeField] private bool usarNavMeshAgent;
     private NavMeshAgent agent;
@@ -195,6 +397,7 @@ public class OrcIA : MonoBehaviour, IDano
 
     private void Awake()
     {
+        InicializarAnimacoesIntegradas();
         if (atributosPorNivel)
         {
             vidaMaxima = SlimeIA.CalcularAtributoPorNivel(nivelMonstro, 5, 3);
@@ -312,6 +515,9 @@ public class OrcIA : MonoBehaviour, IDano
         distanciaIniciarPerseguicao = Mathf.Max(0f, distanciaIniciarPerseguicao);
         alturaOlhos = Mathf.Max(0f, alturaOlhos);
         distanciaAtaque = Mathf.Max(0f, distanciaAtaque);
+        cooldownAtaque3 = Mathf.Max(0f, cooldownAtaque3);
+        distanciaMaximaAtaque3 = Mathf.Max(distanciaMaximaAtaque3, distanciaAtaque);
+        raioCampoVisao = Mathf.Max(raioCampoVisao, distanciaMaximaAtaque3);
         danoAtaque = Mathf.Max(0, danoAtaque);
         cooldownAtaque = Mathf.Max(0f, cooldownAtaque);
         alturaOrigemAtaque = Mathf.Max(0f, alturaOrigemAtaque);
@@ -554,11 +760,12 @@ public class OrcIA : MonoBehaviour, IDano
             return;
         }
 
+        // Na area de visao o Orc apenas observa o jogador; so reage quando ele entra na area de ataque a distancia.
         PararMovimento();
         OlharPara(alvoPlayer.position);
 
-        if (DistanciaXZ(transform.position, alvoPlayer.position) <= distanciaIniciarPerseguicao)
-            MudarEstado(EstadoOrc.Perseguindo);
+        if (DistanciaXZ(transform.position, alvoPlayer.position) <= distanciaMaximaAtaque3)
+            MudarEstado(EstadoOrc.Atacando);
     }
 
     private void AtualizarPerseguicao()
@@ -570,7 +777,14 @@ public class OrcIA : MonoBehaviour, IDano
         }
 
         float distancia = DistanciaXZ(transform.position, alvoPlayer.position);
-        if (PodeAtacar(distancia))
+        if (distancia > distanciaMaximaAtaque3)
+        {
+            MudarEstado(EstadoOrc.Alerta);   // jogador saiu da area de ataque: so observa
+            return;
+        }
+
+        // Ataque curto quando chegou perto; ou Ataque3 assim que o tempo de recarga acabar.
+        if (distancia <= DistanciaAtaqueEfetiva || (PodeUsarAtaque3(distancia) && Time.time >= proximoAtaque3))
         {
             MudarEstado(EstadoOrc.Atacando);
             return;
@@ -589,51 +803,88 @@ public class OrcIA : MonoBehaviour, IDano
         }
 
         PararMovimento();
-        if (perfilAnimacoes == null || !perfilAnimacoes.BloquearOlhar)
+        if (!usarAnimacoesIntegradas || !BloquearOlhar)
             OlharPara(alvoPlayer.position);
 
         float distancia = DistanciaXZ(transform.position, alvoPlayer.position);
-        if (!PodeAtacar(distancia))
+        if (distancia > distanciaMaximaAtaque3)
         {
-            MudarEstado(distancia <= distanciaIniciarPerseguicao ? EstadoOrc.Perseguindo : EstadoOrc.Alerta);
+            MudarEstado(EstadoOrc.Alerta);
             return;
         }
 
-        if (Time.time < proximoAtaque || rotinaAtaque != null)
+        // Golpe em andamento (impacto pendente ou animacao tocando): espera terminar.
+        if (rotinaAtaque != null || Time.time < proximoAtaque)
             return;
 
+        // Animacao acabou: decide na hora a proxima acao.
+        bool ataque3Pronto = Time.time >= proximoAtaque3;
+        if (distancia > DistanciaAtaqueEfetiva && !ataque3Pronto)
+        {
+            MudarEstado(EstadoOrc.Perseguindo);   // toca "Correr" e vai ate o jogador
+            return;
+        }
+
+        // Area curta: Ataque / Ataque2 (parado). Area longa com Ataque3 pronto: bola de fogo.
         IniciarAtaqueParado();
     }
 
     private void IniciarAtaqueParado()
     {
+        aproximacaoCombate.Iniciar(alvoPlayer, alvoPlayer != null ? DistanciaXZ(transform.position, alvoPlayer.position) : float.PositiveInfinity);
         if (alvoPlayer == null)
             return;
 
         float distancia = DistanciaXZ(transform.position, alvoPlayer.position);
-        Golpe golpe = PodeUsarAtaque3(distancia) ? Golpe.Distancia :
-            distancia <= distanciaAtaque * 0.6f && ultimoGolpe != Golpe.Pesado ? Golpe.Pesado : Golpe.Rapido;
-        ultimoGolpe = golpe;
+        Golpe golpe;
+        if (distancia <= DistanciaAtaqueEfetiva)
+            golpe = UnityEngine.Random.value < 0.5f ? Golpe.Rapido : Golpe.Pesado;   // curto: aleatorio
+        else if (PodeUsarAtaque3(distancia) && Time.time >= proximoAtaque3)
+            golpe = Golpe.Distancia;
+        else
+            return;
+
         string estado = golpe == Golpe.Distancia ? "Ataque3" : golpe == Golpe.Pesado ? "Ataque2" : "Ataque";
         float atraso = golpe == Golpe.Distancia ? atrasoImpactoAtaque3 :
             golpe == Golpe.Pesado ? atrasoImpactoAtaque2 : atrasoImpactoAtaque;
         TocarAnimacao(estado);
         TocarSomUmaVez(somAtacar, volumeAtacar);
-        if (perfilAnimacoes != null)
-            perfilAnimacoes.PrepararAtaque(estado, alvoPlayer, DuracaoAnimacao(estado));
-        proximoAtaque = Time.time + Mathf.Max(cooldownAtaque, DuracaoAnimacao(estado));
-        if (golpe != Golpe.Distancia || perfilAnimacoes == null)
-            rotinaAtaque = StartCoroutine(RotinaGolpe(golpe, atraso));
+        if (usarAnimacoesIntegradas)
+            PrepararAtaque(estado, alvoPlayer, DuracaoAnimacao(estado));
+        // O golpe dura o tempo da animacao; ao terminar o Orc ja decide a proxima acao (outro golpe ou correr).
+        // O Cooldown Ataque so vale se o clip nao for encontrado.
+        float duracaoGolpe = DuracaoAnimacao(estado);
+        proximoAtaque = Time.time + (duracaoGolpe > 0f ? duracaoGolpe : cooldownAtaque);
+
+        if (golpe == Golpe.Distancia)
+        {
+            proximoAtaque3 = Time.time + cooldownAtaque3;   // Ataque3 so de novo depois do tempo de recarga
+            soproPendente = projetil != null;
+            rotinaAtaque = StartCoroutine(projetil != null ? RotinaBolaDeFogo(atraso) : RotinaGolpe(golpe, atraso));
+            return;
+        }
+
+        rotinaAtaque = StartCoroutine(RotinaGolpe(golpe, atraso));
     }
 
     public void DispararSoproAnimado()
     {
-        if (perfilAnimacoes == null || morto || estadoAtual != EstadoOrc.Atacando || alvoPlayer == null)
+        if (morto || alvoPlayer == null)
             return;
-        if (!TemAlvoVisivel() || !PodeUsarAtaque3(DistanciaXZ(transform.position, alvoPlayer.position)))
-            return;
-        perfilAnimacoes.Disparar(alvoPlayer, alturaOrigemAtaque, ObterDano(), distanciaMaximaAtaque3,
-            raioAtaque, layersAtaque);
+        soproPendente = false;
+        LancarBolaDeFogo();
+    }
+
+    // Lanca a bola de fogo no momento do golpe, a menos que o AnimationEvent (EventoSoproOrc) ja a tenha lancado.
+    private IEnumerator RotinaBolaDeFogo(float atraso)
+    {
+        yield return new WaitForSeconds(atraso);
+        rotinaAtaque = null;
+        if (morto || !soproPendente)
+            yield break;
+
+        soproPendente = false;
+        LancarBolaDeFogo();
     }
 
     private IEnumerator RotinaGolpe(Golpe golpe, float atraso)
@@ -648,17 +899,21 @@ public class OrcIA : MonoBehaviour, IDano
     {
         float distancia = DistanciaXZ(transform.position, alvoPlayer.position);
         bool distante = golpe == Golpe.Distancia;
-        if (distante ? !PodeUsarAtaque3(distancia) : distancia > distanciaAtaque)
+        if (distante ? !PodeUsarAtaque3(distancia) : distancia > DistanciaAtaqueEfetiva)
             return;
 
         float alcance = distante ? Mathf.Max(distanciaMaximaAtaque3, Vector3.Distance(ObterOrigemAtaque(), alvoPlayer.position + Vector3.up * alturaOrigemAtaque)) : AlcanceEfetivoAtaque();
         if (!TentarObterPrimeiroHitAtaque(alvoPlayer, alcance, out RaycastHit hit))
+        {
+            if (!distante) aproximacaoCombate.Errou(distanciaAtaque);
             return;
+        }
 
         Collider col = hit.collider;
         if (col == null)
             return;
 
+        if (!distante) aproximacaoCombate.Contato();
         float danoBruto = ObterDano();
         if (Escudo.TentarInterceptarGolpe(col, gameObject, alvoPlayer, danoBruto, out float restante))
         {
@@ -798,7 +1053,8 @@ public class OrcIA : MonoBehaviour, IDano
 
     private void CancelarAtaquePendente()
     {
-        if (perfilAnimacoes != null) perfilAnimacoes.CancelarAtaque();
+        soproPendente = false;
+        if (usarAnimacoesIntegradas) CancelarAtaque();
         if (rotinaAtaque != null)
         {
             StopCoroutine(rotinaAtaque);
@@ -938,7 +1194,11 @@ public class OrcIA : MonoBehaviour, IDano
         Vector3 origem = ObterOrigemVisao();
 
         DesenharArcoVisao(origem, raioCampoVisao, anguloCampoVisao, new Color(0f, 0.8f, 1f, 1f));
-        DesenharArcoVisao(origem, distanciaIniciarPerseguicao, anguloCampoVisao, new Color(1f, 0.35f, 0.1f, 1f));
+        // Areas de ataque limitadas ao campo de visao: a distancia (laranja) e curto (vermelho).
+        DesenharArcoVisao(origem, distanciaMaximaAtaque3, anguloCampoVisao, new Color(1f, 0.55f, 0f, 1f));
+        DesenharArcoVisao(origem, distanciaAtaque, anguloCampoVisao, new Color(1f, 0.1f, 0.1f, 1f));
+        Gizmos.color = new Color(1f, 0.55f, 0f, 1f);
+        Gizmos.DrawWireSphere(PosicaoBolaDeFogo(), 0.12f);
         DesenharGizmosAtaque();
 
         Transform alvoGizmo = ObterAlvoParaGizmo();
@@ -954,7 +1214,7 @@ public class OrcIA : MonoBehaviour, IDano
             return;
         }
 
-        bool dentroPerseguicao = DistanciaXZ(transform.position, destino) <= distanciaIniciarPerseguicao;
+        bool dentroPerseguicao = DistanciaXZ(transform.position, destino) <= distanciaMaximaAtaque3;
         Gizmos.color = dentroPerseguicao ? Color.red : Color.yellow;
         Gizmos.DrawLine(origem, destino);
         Gizmos.DrawWireSphere(destino, 0.12f);
@@ -1032,6 +1292,7 @@ public class OrcIA : MonoBehaviour, IDano
         {
             agent.isStopped = false;
             agent.speed = velocidade;
+            agent.stoppingDistance = Mathf.Min(agent.stoppingDistance, Mathf.Max(0f, DistanciaAtaqueEfetiva - 0.05f));
             agent.SetDestination(destino);
             OlharPara(destino);
             return;
@@ -1240,7 +1501,7 @@ public class OrcIA : MonoBehaviour, IDano
         if (esconderCanvasAoMorrer && canvasVida != null)
             canvasVida.gameObject.SetActive(false);
 
-        Destroy(gameObject, perfilAnimacoes != null ? Mathf.Max(tempoParaMorrer, DuracaoAnimacao("Morto") + .3f) : tempoParaMorrer);
+        Destroy(gameObject, usarAnimacoesIntegradas ? Mathf.Max(tempoParaMorrer, DuracaoAnimacao("Morto") + .3f) : tempoParaMorrer);
     }
 
     private void EntregarExperienciaAoMorrer()
@@ -1597,7 +1858,7 @@ public class OrcIA : MonoBehaviour, IDano
 
     public void ReiniciarAposRespawn()
     {
-        if (perfilAnimacoes != null) perfilAnimacoes.Reiniciar();
+        if (usarAnimacoesIntegradas) ReiniciarAnimacoesIntegradas();
         experienciaInimigo = new RecompensaExperiencia();
         morto = false;
         experienciaJaEntregue = false;
@@ -1608,6 +1869,7 @@ public class OrcIA : MonoBehaviour, IDano
         estadoAntesDano = EstadoOrc.Parado;
         proximaBuscaPlayer = 0f;
         proximoAtaque = 0f;
+        proximoAtaque3 = 0f;
         tempoRestanteObservando = 0f;
         estadoAtual = EstadoOrc.Parado;
 

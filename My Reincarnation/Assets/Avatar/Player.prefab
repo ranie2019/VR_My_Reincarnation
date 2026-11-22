@@ -13838,6 +13838,7 @@ GameObject:
   - component: {fileID: 5733031683003368129}
   - component: {fileID: 1878443326889388520}
   - component: {fileID: 7836443636999265124}
+  - component: {fileID: 5397240829205805009}
   m_Layer: 5
   m_Name: Panel Config
   m_TagString: Untagged
@@ -13902,6 +13903,18 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &5397240829205805009
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2746464604721702693}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e0d5d06fb5551f45bdfc4b27285509e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PainelConfiguracoesUI
 --- !u!1 &2760432316795620154
 GameObject:
   m_ObjectHideFlags: 0
@@ -16893,6 +16906,8 @@ MonoBehaviour:
   textoVidaMaxima: {fileID: 3417563876780665587}
   textoManaAtual: {fileID: 7997155178737379521}
   textoManaMaxima: {fileID: 7176630984480625660}
+  textoRotuloHP: {fileID: 0}
+  textoRotuloMP: {fileID: 0}
   textoRein: {fileID: 3680392213827695783}
   textoExpAtual: {fileID: 1071330217093313967}
   textoExpMaxima: {fileID: 4431649680931640605}
@@ -19466,6 +19481,8 @@ MonoBehaviour:
   textoRacaValor: {fileID: 4741404453455760251}
   textoClasseValor: {fileID: 1198824713699186404}
   textoTituloValor: {fileID: 0}
+  textoRotuloHP: {fileID: 0}
+  textoRotuloMP: {fileID: 0}
   textoNivelValor: {fileID: 3932835493489275842}
   textoPontosStatusValor: {fileID: 7940205855165165311}
   textoVidaAtualValor: {fileID: 8565402087817959159}
@@ -23795,6 +23812,7 @@ GameObject:
   - component: {fileID: 177487089359703378}
   - component: {fileID: 5632446806953590124}
   - component: {fileID: 6808455148874092834}
+  - component: {fileID: 1390811232902143922}
   m_Layer: 5
   m_Name: Panel Map
   m_TagString: Untagged
@@ -23859,6 +23877,27 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &1390811232902143922
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4370304174262296702}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f21b2e9f6a82e64ba327113930062f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PainelMapaUI
+  alcanceInicialMetros: 80
+  alcanceMinimo: 25
+  alcanceMaximo: 300
+  resolucaoTextura: 512
+  alturaCamera: 150
+  camadasVisiveis:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  intervaloMinimoRender: 0.25
 --- !u!1 &4377429592935366382
 GameObject:
   m_ObjectHideFlags: 0
@@ -30254,6 +30293,7 @@ GameObject:
   - component: {fileID: 477256609185463912}
   - component: {fileID: 3190550367417717687}
   - component: {fileID: 6736114316268412478}
+  - component: {fileID: 7260933922666156229}
   m_Layer: 5
   m_Name: Panel Social
   m_TagString: Untagged
@@ -30318,6 +30358,18 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &7260933922666156229
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5295252696737475298}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c3860c7f6e2357445962c6a7d9913334, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PainelSocialUI
 --- !u!1 &5326942567691113612
 GameObject:
   m_ObjectHideFlags: 0
@@ -49822,10 +49874,12 @@ MonoBehaviour:
   rendererMaoDireita: {fileID: 0}
   rendererMaoEsquerda: {fileID: 0}
   cabecaAvatar: {fileID: 0}
+  corpoAvatar: {fileID: 0}
   inventario: {fileID: 0}
   luvaDireita: {fileID: 0}
   luvaEsquerda: {fileID: 0}
   elmoAtual: {fileID: 0}
+  peitoralAtual: {fileID: 0}
 --- !u!1 &8692666876783204048
 GameObject:
   m_ObjectHideFlags: 0

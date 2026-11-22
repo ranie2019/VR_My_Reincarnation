@@ -167,7 +167,7 @@ public class Equipamento : MonoBehaviour, IDano
 
     public float ObterDano()
     {
-        return tipo == TipoEquipamento.Arma ? Mathf.Max(0, dano) : 0f;
+        return tipo == TipoEquipamento.Arma ? Mathf.Max(0, dano) + MelhoriaItem.Bonus(this, dano) : 0f;
     }
 
     public GameObject ObterDono()
@@ -285,7 +285,7 @@ public class Equipamento : MonoBehaviour, IDano
 
         if (!PodeAplicarDanoAgora(alvoResolvido)) return;
 
-        bool danoAplicado = TentarAplicarDano(alvoResolvido, dano);
+        bool danoAplicado = TentarAplicarDano(alvoResolvido, dano + MelhoriaItem.Bonus(this, dano));
         if (!danoAplicado) return;
 
         TocarSomHit();

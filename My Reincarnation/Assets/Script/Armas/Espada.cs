@@ -266,7 +266,7 @@ public class Espada : MonoBehaviour, IDano
         GameObject dono = GetDonoAtual();
         StatusPlayer status = dono != null ? dono.GetComponentInChildren<StatusPlayer>(true) : null;
         if (!PodeUsar(status)) return 0;
-        return CalcularDanoComForca(danoEspada, status != null ? status.GetForcaTotal() : 0, multiplicadorForca);
+        return CalcularDanoComForca(danoEspada + MelhoriaItem.Bonus(this, danoEspada), status != null ? status.GetForcaTotal() : 0, multiplicadorForca);
     }
 
     internal static int CalcularDanoComForca(int baseArma, int forcaTotal, float multiplicador)

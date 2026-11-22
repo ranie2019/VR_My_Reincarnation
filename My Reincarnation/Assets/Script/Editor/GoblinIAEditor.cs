@@ -1,4 +1,4 @@
-using UnityEditor;
+﻿using UnityEditor;
 
 [CustomEditor(typeof(GoblinIA))]
 public sealed class GoblinIAEditor : Editor
@@ -10,7 +10,7 @@ public sealed class GoblinIAEditor : Editor
             EditorGUILayout.PropertyField(serializedObject.FindProperty("m_Script"));
 
         Bloco("Identidade e progressão", "nomeMonstro", "textoNomeMonstro", "nivelMonstro", "textoNivel", "atributosPorNivel");
-        Bloco("Vida e barra de vida", "vidaMaxima", "vidaAtual", "tempoAnimacaoDano", "tempoParaMorrer",
+        Bloco("Vida e barra de vida", "vidaMaxima", "vidaAtual", "tempoParaMorrer",
             "imagemBarraVida", "canvasVida", "buscarBarraVidaAutomaticamente", "esconderCanvasAoMorrer");
         Bloco("Movimento", "rb", "usarNavMeshAgent", "velocidadePatrulha", "velocidadePerseguicao");
         Bloco("Patrulha", "pontosPatrulha", "distanciaChegadaPonto", "tempoObservando",
@@ -18,8 +18,8 @@ public sealed class GoblinIAEditor : Editor
         Bloco("Detecção", "tagPlayer", "raioCampoVisao", "anguloCampoVisao", "layersObstaculo",
             "distanciaIniciarPerseguicao", "alturaOlhos", "pontoOlhos");
         Bloco("Combate", "distanciaAtaque", "danoAtaque", "pontoOrigemAtaque", "alturaOrigemAtaque",
-            "raioAtaque", "alcanceAtaque", "layersAtaque", "atrasoImpactoAtaque", "cooldownAtaque");
-        Bloco("Animação", "animacao");
+            "raioAtaque", "alcanceAtaque", "layersAtaque", "pontoImpactoNormalizado", "cooldownAtaque");
+        Bloco("Animação", "animatorIntegrado");
         Bloco("Áudio", "audioSource", "somAndar", "somAtacar", "somDano", "somMorrer",
             "volumeAndar", "volumeAtacar", "volumeDano", "volumeMorrer");
         Bloco("Respawn", "idRespawnMonstro");

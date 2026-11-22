@@ -1,4 +1,4 @@
-%YAML 1.1
+﻿%YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
 --- !u!1 &215978339696178818
 GameObject:
@@ -463,7 +463,7 @@ MonoBehaviour:
   buscarCameraLocalMultiplayer: 1
   tagCameraLocal: MainCamera
   olharParaCamera: 1
-  inverterDirecao: 0
+  inverterDirecao: 1
   manterVertical: 1
 --- !u!1 &1172474351670658278
 GameObject:
@@ -506,6 +506,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7658875490046303865}
+  - component: {fileID: 1955622873973732951}
   m_Layer: 0
   m_Name: Braco D
   m_TagString: Untagged
@@ -529,6 +530,29 @@ Transform:
   - {fileID: 3153643081492273200}
   m_Father: {fileID: 3902096956430297802}
   m_LocalEulerAnglesHint: {x: 33.228928, y: -122.62529, z: -33.82592}
+--- !u!136 &1955622873973732951
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1706198336931341082}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.090747006
+  m_Height: 0.35524485
+  m_Direction: 0
+  m_Center: {x: -0.15981643, y: 0.008489416, z: 0.0012837593}
 --- !u!1 &2102331662659129686
 GameObject:
   m_ObjectHideFlags: 0
@@ -603,6 +627,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4936160713275316926}
+  - component: {fileID: 5803991358566466881}
   m_Layer: 0
   m_Name: Braco E
   m_TagString: Untagged
@@ -626,6 +651,29 @@ Transform:
   - {fileID: 7218852893547906059}
   m_Father: {fileID: 3902096956430297802}
   m_LocalEulerAnglesHint: {x: -17.565071, y: 102.02648, z: -52.75817}
+--- !u!136 &5803991358566466881
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2295339993493790571}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.08906315
+  m_Height: 0.42016155
+  m_Direction: 0
+  m_Center: {x: -0.14115426, y: 0.010139368, z: 0.009049745}
 --- !u!1 &2732684518155842968
 GameObject:
   m_ObjectHideFlags: 0
@@ -733,10 +781,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.3883668
-  m_Height: 1.0638713
+  m_Radius: 0.3135529
+  m_Height: 1.0276803
   m_Direction: 1
-  m_Center: {x: 0, y: 0.2024068, z: -0.05590821}
+  m_Center: {x: 0.0028228762, y: 0.22050229, z: 0.004821778}
 --- !u!114 &4086456689975998517
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -751,12 +799,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TopeiraIA
   vidaMaxima: 10
   vidaAtual: 10
-  nivelMonstro: 4
+  nivelMonstro: 5
   tempoAnimacaoDano: 0.8
   tempoParaMorrer: 3
   imagemBarraVida: {fileID: 4824271313967618385}
   canvasVida: {fileID: 4489814994082903241}
-  atributosPorNivel: 0
+  atributosPorNivel: 1
   nomeMonstro: Topeira
   textoNomeMonstro: {fileID: 6007845029639508122}
   textoNivel: {fileID: 6525450378532076565}
@@ -769,7 +817,7 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
-  velocidadePatrulha: 1
+  velocidadePatrulha: 1.4
   distanciaChegadaPonto: 0.4
   tempoObservando: 2
   gerarPontosAutomaticamente: 1
@@ -784,7 +832,6 @@ MonoBehaviour:
   distanciaIniciarPerseguicao: 10
   tempoMemoriaAlvo: 1.5
   rb: {fileID: 7205384122878521305}
-  ajustarCapsuleAoModelo: 1
   velocidadeRotacao: 8
   camadasSolo:
     serializedVersion: 2
@@ -797,27 +844,26 @@ MonoBehaviour:
   tempoRotaBloqueada: 2
   deslocamentoMinimo: 0.02
   distanciaParada: 0.05
-  velocidadePerseguicao: 2.2
-  distanciaAtaque: 1.3
+  velocidadePerseguicao: 2.6
+  distanciaAtaque: 2
   danoAtaque: 4
   pontoOrigemAtaque: {fileID: 3361834574544056098}
-  alturaOrigemAtaque: 0.5
-  raioAtaque: 0.5
-  alcanceAtaque: 1.8
+  alturaOrigemAtaque: 0.65
+  raioAtaque: 0.74
+  alcanceAtaque: 2.56
   layersAtaque:
     serializedVersion: 2
     m_Bits: 4294967295
   distanciaInvestida: 0.8
-  alturaInvestida: 0.1
-  duracaoInvestida: 0.35
-  atrasoInvestida: 0.8
-  duracaoAnimacaoAtaque: 1.9
+  alturaInvestida: 0.55
+  duracaoInvestida: 0.4
   cooldownAtaque: 1.2
   raioVerificacaoColisaoInvestida: 0.3
   layersBloqueioInvestida:
     serializedVersion: 2
     m_Bits: 4294967295
   margemParedeInvestida: 0.15
+  duracaoRetorno: 0.4
   idRespawnMonstro: Topeira
   prefabsSpawnNormal: []
   chanceNada: -1

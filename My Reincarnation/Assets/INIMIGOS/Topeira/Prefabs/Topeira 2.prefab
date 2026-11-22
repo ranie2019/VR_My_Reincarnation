@@ -1,4 +1,4 @@
-%YAML 1.1
+﻿%YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
 --- !u!1 &17462133713667474
 GameObject:
@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5744507205284535148}
+  - component: {fileID: 1692895524220705219}
   m_Layer: 0
   m_Name: Braco D
   m_TagString: Untagged
@@ -32,6 +33,29 @@ Transform:
   - {fileID: 783926473362119090}
   m_Father: {fileID: 798603011034718478}
   m_LocalEulerAnglesHint: {x: 33.228928, y: -122.62529, z: -33.82592}
+--- !u!136 &1692895524220705219
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 17462133713667474}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.07212939
+  m_Height: 0.43216038
+  m_Direction: 0
+  m_Center: {x: -0.12657504, y: 0.009855408, z: -0.00361286}
 --- !u!1 &175444561268519298
 GameObject:
   m_ObjectHideFlags: 0
@@ -123,7 +147,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 357525546948629371}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: 1, z: -0, w: -0.00000004371139}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -836,7 +860,7 @@ MonoBehaviour:
   buscarCameraLocalMultiplayer: 1
   tagCameraLocal: MainCamera
   olharParaCamera: 1
-  inverterDirecao: 0
+  inverterDirecao: 1
   manterVertical: 1
 --- !u!1 &3790706615636739653
 GameObject:
@@ -1145,6 +1169,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8361491422685134284}
+  - component: {fileID: 2071344563813773949}
   m_Layer: 0
   m_Name: RigRLegFoot1
   m_TagString: Untagged
@@ -1167,6 +1192,29 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6816200891769111628}
   m_LocalEulerAnglesHint: {x: 0.016232025, y: 0.20053859, z: -25.184158}
+--- !u!136 &2071344563813773949
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4855458253575536444}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.13421059
+  m_Height: 0.38807577
+  m_Direction: 1
+  m_Center: {x: 0.078902364, y: 0.1890332, z: -0.35489225}
 --- !u!1 &4909890926494589059
 GameObject:
   m_ObjectHideFlags: 0
@@ -1274,10 +1322,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.3883668
-  m_Height: 1.0638713
+  m_Radius: 0.3075638
+  m_Height: 0.83902895
   m_Direction: 1
-  m_Center: {x: 0, y: 0.2024068, z: -0.05590821}
+  m_Center: {x: 0.0068473825, y: 0.29382113, z: 0.00045776373}
 --- !u!114 &4342684260076621748
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1292,9 +1340,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TopeiraIA
   vidaMaxima: 10
   vidaAtual: 10
-  nivelMonstro: 5
+  nivelMonstro: 6
   tempoAnimacaoDano: 0.8
-  tempoParaMorrer: 3
+  tempoParaMorrer: 2
   imagemBarraVida: {fileID: 7671318378818998554}
   canvasVida: {fileID: 7363685415093464537}
   atributosPorNivel: 1
@@ -1310,7 +1358,7 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
-  velocidadePatrulha: 1
+  velocidadePatrulha: 1.4
   distanciaChegadaPonto: 0.4
   tempoObservando: 2
   gerarPontosAutomaticamente: 1
@@ -1325,7 +1373,6 @@ MonoBehaviour:
   distanciaIniciarPerseguicao: 10
   tempoMemoriaAlvo: 1.5
   rb: {fileID: 1739147093409032630}
-  ajustarCapsuleAoModelo: 1
   velocidadeRotacao: 8
   camadasSolo:
     serializedVersion: 2
@@ -1338,27 +1385,26 @@ MonoBehaviour:
   tempoRotaBloqueada: 2
   deslocamentoMinimo: 0.02
   distanciaParada: 0.05
-  velocidadePerseguicao: 2.2
-  distanciaAtaque: 1.3
+  velocidadePerseguicao: 2.6
+  distanciaAtaque: 2
   danoAtaque: 4
   pontoOrigemAtaque: {fileID: 3549941104241616804}
-  alturaOrigemAtaque: 0.5
-  raioAtaque: 0.5
-  alcanceAtaque: 1.8
+  alturaOrigemAtaque: 0.65
+  raioAtaque: 0.75
+  alcanceAtaque: 2.55
   layersAtaque:
     serializedVersion: 2
     m_Bits: 4294967295
   distanciaInvestida: 0.8
-  alturaInvestida: 0.1
-  duracaoInvestida: 0.35
-  atrasoInvestida: 0.8
-  duracaoAnimacaoAtaque: 1.9
+  alturaInvestida: 0.55
+  duracaoInvestida: 0.4
   cooldownAtaque: 1.2
   raioVerificacaoColisaoInvestida: 0.3
   layersBloqueioInvestida:
     serializedVersion: 2
     m_Bits: 4294967295
   margemParedeInvestida: 0.15
+  duracaoRetorno: 0.4
   idRespawnMonstro: Topeira
   prefabsSpawnNormal: []
   chanceNada: -1
@@ -2082,6 +2128,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7851750025395902925}
+  - component: {fileID: 876407548698456066}
   m_Layer: 0
   m_Name: Braco E
   m_TagString: Untagged
@@ -2105,6 +2152,29 @@ Transform:
   - {fileID: 7849234199245706699}
   m_Father: {fileID: 798603011034718478}
   m_LocalEulerAnglesHint: {x: -17.565071, y: 102.02648, z: -52.75817}
+--- !u!136 &876407548698456066
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8854001541450382713}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.06908645
+  m_Height: 0.41461292
+  m_Direction: 0
+  m_Center: {x: -0.11969696, y: 0.0077002114, z: 0.0032264267}
 --- !u!1 &9160958075272220562
 GameObject:
   m_ObjectHideFlags: 0
@@ -2114,6 +2184,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8753917571587970747}
+  - component: {fileID: 1819808783472548726}
   m_Layer: 0
   m_Name: RigLLegFoot1
   m_TagString: Untagged
@@ -2136,3 +2207,26 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6786970227509440437}
   m_LocalEulerAnglesHint: {x: -8.2432165, y: -7.104034, z: -122.003685}
+--- !u!136 &1819808783472548726
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9160958075272220562}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.12956567
+  m_Height: 0.27728164
+  m_Direction: 1
+  m_Center: {x: 0.09116145, y: 0.18448164, z: 0.35134858}

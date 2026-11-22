@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+﻿#if UNITY_EDITOR
 using UnityEditor;
 using UnityEngine;
 
@@ -129,7 +129,11 @@ public sealed class FlechaEditor : Editor
         {
             EditorGUILayout.LabelField(titulo, EditorStyles.boldLabel);
             foreach (string campo in campos)
-                EditorGUILayout.PropertyField(serializedObject.FindProperty(campo), includeChildren: true);
+            {
+                SerializedProperty propriedade = serializedObject.FindProperty(campo);
+                if (propriedade != null) EditorGUILayout.PropertyField(propriedade, includeChildren: true);
+                else EditorGUILayout.HelpBox("Campo indisponivel neste componente: " + campo, MessageType.Warning);
+            }
         }
     }
 }

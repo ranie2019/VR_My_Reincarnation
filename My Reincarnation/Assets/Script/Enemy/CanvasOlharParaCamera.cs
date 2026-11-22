@@ -16,8 +16,12 @@ public class CanvasOlharParaCamera : MonoBehaviour
     [SerializeField] private bool inverterDirecao = false;
     [SerializeField] private bool manterVertical = true;
 
+    private bool cameraAtribuidaNoInspector;
+    private float proximaBusca;
+
     private void Awake()
     {
+        cameraAtribuidaNoInspector = cameraAlvo != null;
         if (cameraAlvo == null && buscarCameraAutomaticamente)
             BuscarCameraLocal();
     }
@@ -33,13 +37,46 @@ public class CanvasOlharParaCamera : MonoBehaviour
         if (!olharParaCamera)
             return;
 
-        if (cameraAlvo == null && buscarCameraAutomaticamente)
-            BuscarCameraLocal();
+        if (buscarCameraAutomaticamente && !cameraAtribuidaNoInspector)
+            AtualizarCameraAlvo();
 
         if (cameraAlvo == null)
             return;
 
         RotacionarParaCamera();
+        CorrigirEspelhamento();
+    }
+
+    // Usa sempre a MainCamera atual (a camera do jogador). Evita ficar preso a uma camera errada
+    // escolhida no inicio, quando a camera do XR ainda nao estava pronta.
+    private void AtualizarCameraAlvo()
+    {
+        Camera principal = Camera.main;
+        if (principal != null && principal.isActiveAndEnabled)
+        {
+            cameraAlvo = principal;
+            return;
+        }
+
+        if (cameraAlvo != null && cameraAlvo.isActiveAndEnabled)
+            return;
+
+        if (Time.unscaledTime < proximaBusca)
+            return;
+
+        proximaBusca = Time.unscaledTime + 0.5f;
+        BuscarCameraLocal();
+    }
+
+    // Se algum pai tiver escala negativa, o Canvas aparece espelhado: compensa invertendo o X local.
+    private void CorrigirEspelhamento()
+    {
+        if (transform.localToWorldMatrix.determinant >= 0f)
+            return;
+
+        Vector3 escala = transform.localScale;
+        escala.x = -escala.x;
+        transform.localScale = escala;
     }
 
     private void BuscarCameraLocal()
@@ -65,7 +102,17 @@ public class CanvasOlharParaCamera : MonoBehaviour
             }
         }
 
-        cameraAlvo = UnityEngine.Object.FindFirstObjectByType<Camera>();
+        // Fallback: qualquer camera ativa que renderize na tela (ignora cameras de espelho/RenderTexture).
+        Camera[] cameras = Camera.allCameras;
+        cameraAlvo = null;
+        for (int i = 0; i < cameras.Length; i++)
+        {
+            if (cameras[i] != null && cameras[i].targetTexture == null)
+            {
+                cameraAlvo = cameras[i];
+                break;
+            }
+        }
     }
 
     private GameObject ProcurarCameraPorTag()

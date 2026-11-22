@@ -1,4 +1,4 @@
-using UnityEditor;
+﻿using UnityEditor;
 
 [CustomEditor(typeof(EsperitoDeFogoIA))]
 public sealed class EsperitoDeFogoIAEditor : Editor
@@ -9,15 +9,19 @@ public sealed class EsperitoDeFogoIAEditor : Editor
         using (new EditorGUI.DisabledScope(true))
             EditorGUILayout.PropertyField(serializedObject.FindProperty("m_Script"));
 
-        Bloco("Identidade e progressão", "nomeMonstro", "textoNomeMonstro", "nivelMonstro", "textoNivel", "atributosPorNivel");
+        Bloco("Identidade e progressão", "nomeMonstro", "textoNomeMonstro", "nivelMonstro", "textoNivel", "atributosPorNivel");
         Bloco("Vida e barra de vida", "vidaMaxima", "vidaAtual", "tempoAnimacaoDano", "tempoParaDestruir",
             "barraVida", "canvasVida", "buscarBarraVidaAutomaticamente", "esconderCanvasAoMorrer");
-        Bloco("Movimento", "velocidadePatrulha", "velocidadePerseguicao");
+        Bloco("Movimento", "velocidadePatrulha", "velocidadeRecuo", "distanciaMinimaPlayer", "margemRecuo");
         Bloco("Patrulha", "pontosPatrulha", "distanciaChegadaPonto", "tempoObservando");
         Bloco("Detecção", "tagPlayer", "distanciaVisao", "anguloVisao", "layerObstaculos", "tempoMemoriaJogador");
         Bloco("Combate", "distanciaAtaque", "cooldownAtaque", "danoAtaque", "tempoAnimacaoAtaque");
+        Bloco("Bola de fogo", "pontoSaidaBolaDeFogo", "prefabBolaDeFogo", "velocidadeBolaDeFogo", "aumentoVelocidadeBolaPorNivel", "atrasoDisparo");
+        var espirito = (EsperitoDeFogoIA)target;
+        EditorGUILayout.LabelField("Dano efetivo da bola", espirito.DanoBolaDeFogoEfetivo.ToString("0.##"));
+        EditorGUILayout.LabelField("Velocidade efetiva da bola", espirito.VelocidadeBolaDeFogoEfetiva.ToString("0.##") + " u/s");
         Bloco("Animação", "anim");
-        Bloco("Áudio", "audioSource", "somAndar", "somAtacar", "somDano", "somMorrer",
+        Bloco("Áudio", "audioSource", "somAndar", "somAtacar", "somDano", "somMorrer",
             "volumeAndar", "volumeAtacar", "volumeDano", "volumeMorrer");
 
         serializedObject.ApplyModifiedProperties();
@@ -26,4 +30,4 @@ public sealed class EsperitoDeFogoIAEditor : Editor
 
     private void Bloco(string titulo, params string[] campos) =>
         FlechaEditor.DesenharBloco(serializedObject, titulo, campos);
-}
+}

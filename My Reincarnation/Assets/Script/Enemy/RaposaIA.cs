@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -13,6 +13,10 @@ using Random = UnityEngine.Random;
 [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
 public class RaposaIA : MonoBehaviour, IDano
 {
+    // Ajuste por alvo, apenas em memoria: preserva o valor configurado no Inspector.
+    private readonly AproximacaoCorpoACorpo aproximacaoCombate = new AproximacaoCorpoACorpo();
+    private float DistanciaAtaqueEfetiva => aproximacaoCombate.Distancia(alvoPlayer, distanciaAtaque);
+
     #region 1. NUCLEO
     protected enum Estado { Parado, Patrulhando, Observando, Alerta, Perseguindo, Atacando, TomandoDano, Morto }
 
@@ -71,7 +75,7 @@ public class RaposaIA : MonoBehaviour, IDano
         raioCampoVisao = Mathf.Max(0f, raioCampoVisao);
         distanciaIniciarPerseguicao = Mathf.Clamp(distanciaIniciarPerseguicao, 0f, raioCampoVisao);
         alcanceAtaque = Mathf.Max(0.1f, alcanceAtaque);
-        duracaoAnimacaoAtaque = Mathf.Max(atrasoInvestida + duracaoInvestida, duracaoAnimacaoAtaque);
+
         NormalizarDrops();
     }
 
@@ -285,7 +289,8 @@ public class RaposaIA : MonoBehaviour, IDano
     private void IniciarObservacao()
     {
         PararMovimento();
-        tempoRestanteObservando = tempoObservando;
+        // Fica parada pela duracao do clipe "Observar" (se nao existir, usa tempoObservando).
+        tempoRestanteObservando = DuracaoClipRaposa("Observar", tempoObservando);
         EscolherProximoPonto();
         MudarEstado(Estado.Observando);
     }
@@ -318,7 +323,7 @@ public class RaposaIA : MonoBehaviour, IDano
     private bool PercebeAlvo => alvoPlayer != null && (alvoVisivel || Time.time - ultimaVezVisto <= tempoMemoriaAlvo);
     private Vector3 PosicaoAlvo => alvoPlayer != null ? PosicaoJogador(alvoPlayer) : transform.position;
 
-    private Vector3 Olhos => pontoOlhos != null ? pontoOlhos.position : transform.position + Vector3.up * alturaOlhos;
+    private Vector3 Olhos => pontoOlhos != null && pontoOlhos != transform ? pontoOlhos.position : transform.position + Vector3.up * alturaOlhos;
 
     private void EsquecerAlvo()
     {
@@ -646,10 +651,6 @@ public class RaposaIA : MonoBehaviour, IDano
 
     [SerializeField, Min(0f)] private float distanciaInvestida = 0.8f;
     [SerializeField, Min(0f)] private float alturaInvestida = 0.1f;
-    [SerializeField, Min(0.01f)] private float duracaoInvestida = 0.35f;
-    [Tooltip("Espera depois de iniciar a animacao ate a investida sair (clip Ataque dura ~1.9 s).")]
-    [SerializeField, Min(0f)] private float atrasoInvestida = 0.8f;
-    [SerializeField, Min(0.1f)] private float duracaoAnimacaoAtaque = 1.9f;
     [SerializeField, Min(0f)] private float cooldownAtaque = 1.2f;
     [SerializeField, Min(0.05f)] private float raioVerificacaoColisaoInvestida = 0.3f;
     [SerializeField] private LayerMask layersBloqueioInvestida = ~0;
@@ -677,10 +678,19 @@ public class RaposaIA : MonoBehaviour, IDano
 
     private void IniciarAtaque()
     {
+        aproximacaoCombate.Iniciar(alvoPlayer, alvoPlayer != null ? DistanciaXZ(transform.position, PosicaoAlvo) : float.PositiveInfinity);
         if (!PodeAtacar || alvoPlayer == null) return;
 
         TocarSomUmaVez(somAtacar, volumeAtacar);
         PrepararVarianteAtaque();
+        string nomeAtaque = ataqueCauda ? "Ataque2" : "Ataque";
+        if (animator == null || !animator.isActiveAndEnabled ||
+            !animator.HasState(0, Animator.StringToHash("Base Layer." + nomeAtaque)))
+        {
+            Debug.LogError("Raposa: estado de ataque indisponivel: " + nomeAtaque, this);
+            proximoAtaque = Time.time + Mathf.Max(1f, cooldownAtaque);
+            return;
+        }
         MudarEstado(Estado.Atacando);
         rotinaAtaque = StartCoroutine(RotinaAtaque(alvoPlayer));
     }
@@ -699,59 +709,55 @@ public class RaposaIA : MonoBehaviour, IDano
     {
         emAtaque = true;
         impactoResolvido = false;
-
-        yield return new WaitForSeconds(atrasoInvestida);          // preparacao (animacao)
-        float tempoAvanco = AtaqueAvanca ? duracaoInvestida : 0f;
-        if (AtaqueAvanca) yield return Investida(alvo);
-        if (!impactoResolvido) ResolverImpactoAtaque(alvo);        // golpe
-
-        float restante = duracaoAnimacaoAtaque - atrasoInvestida - tempoAvanco;
-        if (restante > 0f) yield return new WaitForSeconds(restante);
-
-        emAtaque = false;
-        rotinaAtaque = null;
-        proximoAtaque = Time.time + cooldownAtaque;
-    }
-
-    // ---- Investida ----
-    private IEnumerator Investida(Transform alvo)
-    {
+        int hash = Animator.StringToHash("Base Layer." + (ataqueCauda ? "Ataque2" : "Ataque"));
         Vector3 inicio = rb.position;
-        Vector3 direcao = alvo != null ? PosicaoAlvo - inicio : transform.forward;
+        Vector3 direcao = PosicaoAlvo - inicio;
         direcao.y = 0f;
         direcao = direcao.sqrMagnitude > 0.0001f ? direcao.normalized : transform.forward;
-
         yawAlvo = Quaternion.LookRotation(direcao).eulerAngles.y;
         rb.rotation = Quaternion.Euler(0f, yawAlvo, 0f);
-
-        float distancia = distanciaInvestida;
-        if (alvo != null) distancia = Mathf.Min(distancia, DistanciaXZ(inicio, PosicaoAlvo)); // nao atravessa o alvo
-
-        emInvestida = true;
-        rb.linearVelocity = Vector3.zero;
-
-        float duracao = Mathf.Max(0.01f, duracaoInvestida);
-        float tempo = 0f;
+        PararMovimento();
+        float distancia = Mathf.Min(Mathf.Max(0f, distanciaInvestida), DistanciaXZ(inicio, PosicaoAlvo));
         bool bloqueada = false;
+        float progressoAnterior = 0f;
+        emInvestida = !ataqueCauda;
 
-        while (tempo < duracao && !morto)
+        // Aguarda o Animator avaliar o Play feito ao entrar no estado.
+        yield return null;
+        try
         {
-            yield return new WaitForFixedUpdate();
-            tempo += Time.fixedDeltaTime;
-            float k = Mathf.Clamp01(tempo / duracao);
-
-            Vector3 proxima = inicio + direcao * (distancia * k);
-            proxima.y = inicio.y + Mathf.Sin(k * Mathf.PI) * alturaInvestida;
-
-            if (InvestidaBloqueada(rb.position, proxima)) { bloqueada = true; break; }
-            rb.MovePosition(proxima);
+            while (!morto && emAtaque && animator != null && animator.isActiveAndEnabled)
+            {
+                AnimatorStateInfo estado = animator.GetCurrentAnimatorStateInfo(0);
+                // Se outra acao interrompeu o clipe, nao aplica dano atrasado.
+                if (estado.fullPathHash != hash) break;
+                float progresso = Mathf.Clamp01(estado.normalizedTime);
+                if (!ataqueCauda && !bloqueada && progresso > progressoAnterior)
+                {
+                    // Preparacao, avanco e recuperacao relativos ao clipe selecionado.
+                    float k = Mathf.InverseLerp(0.15f, 0.55f, progresso);
+                    if (progressoAnterior < 0.55f && k > 0f)
+                    {
+                        Vector3 proxima = inicio + direcao * (distancia * k);
+                        proxima.y = inicio.y + Mathf.Sin(k * Mathf.PI) * alturaInvestida;
+                        bloqueada = InvestidaBloqueada(rb.position, proxima);
+                        if (!bloqueada) rb.MovePosition(proxima);
+                    }
+                }
+                // Um unico golpe por animacao. O fim acompanha normalizedTime, nao segundos fixos.
+                if (!impactoResolvido && progresso >= 0.55f) ResolverImpactoAtaque(alvo);
+                progressoAnterior = progresso;
+                if (estado.normalizedTime >= 1f) break;
+                yield return new WaitForFixedUpdate();
+            }
         }
-
-        rb.linearVelocity = Vector3.zero;
-        emInvestida = false;
-
-        // Bateu em algo: o golpe sai agora, no ponto de contato.
-        if (bloqueada && !morto) ResolverImpactoAtaque(alvo);
+        finally
+        {
+            emInvestida = false;
+            emAtaque = false;
+            rotinaAtaque = null;
+            proximoAtaque = Time.time + cooldownAtaque;
+        }
     }
 
     private bool InvestidaBloqueada(Vector3 de, Vector3 para)
@@ -778,7 +784,7 @@ public class RaposaIA : MonoBehaviour, IDano
     }
 
     // ---- Impacto (golpe) ----
-    private Vector3 OrigemAtaque => pontoOrigemAtaque != null
+    private Vector3 OrigemAtaque => pontoOrigemAtaque != null && pontoOrigemAtaque != transform
         ? pontoOrigemAtaque.position
         : transform.position + Vector3.up * alturaOrigemAtaque;
 
@@ -815,7 +821,12 @@ public class RaposaIA : MonoBehaviour, IDano
             if (hitsAtaque[i].distance < menor) { menor = hitsAtaque[i].distance; contato = c; }
         }
 
-        if (contato != null) AplicarGolpeNoContato(contato, alvo);
+        if (contato != null)
+        {
+            aproximacaoCombate.Contato();
+            AplicarGolpeNoContato(contato, alvo);
+        }
+        else aproximacaoCombate.Errou(distanciaAtaque);
     }
 
     private void AplicarGolpeNoContato(Collider contato, Transform alvo)
@@ -927,7 +938,7 @@ public class RaposaIA : MonoBehaviour, IDano
         ExecutarEtapa(AgendarRespawn);
 
         if (esconderCanvasAoMorrer && canvasVida != null) canvasVida.gameObject.SetActive(false);
-        Destroy(gameObject, tempoParaMorrer);
+        Destroy(gameObject, Mathf.Max(tempoParaMorrer, DuracaoClipRaposa("Morto", tempoParaMorrer) + 0.25f));
     }
 
     private static void ExecutarEtapa(Action etapa)
@@ -1135,7 +1146,12 @@ public class RaposaIA : MonoBehaviour, IDano
     {
         if (animator == null) animator = GetComponent<Animator>();
         if (animator == null) animator = GetComponentInChildren<Animator>(true);
-        if (animator != null) animator.applyRootMotion = false;
+        if (animator != null)
+        {
+            animator.enabled = true;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        }
         AtualizarCacheAnimator();
     }
 
@@ -1303,7 +1319,7 @@ public class RaposaIA : MonoBehaviour, IDano
 
         PararMovimento();
         tempoRestanteObservando -= Time.deltaTime;
-        if (tempoRestanteObservando <= 0f && !AguardarFimObservacao()) VoltarParaPatrulha();
+        if (tempoRestanteObservando <= 0f) VoltarParaPatrulha();
     }
 
     private void AtualizarPerseguicao()
@@ -1319,14 +1335,16 @@ public class RaposaIA : MonoBehaviour, IDano
         }
 
         Vector3 posicaoAlvo = PosicaoAlvo;
-        if (DistanciaXZ(transform.position, posicaoAlvo) <= distanciaAtaque)
+        if (DistanciaXZ(transform.position, posicaoAlvo) <= DistanciaAtaqueEfetiva)
         {
             PararMovimento();
             OlharPara(posicaoAlvo);
             if (PodeAtacar) IniciarAtaque();
+            else Tocar("Parado");
             return; // dentro do alcance mas em cooldown: espera encarando o alvo
         }
 
+        Tocar("Correr");
         MoverPara(posicaoAlvo, velocidadePerseguicao);
     }
 
@@ -1516,57 +1534,44 @@ public class RaposaIA : MonoBehaviour, IDano
         }
     }
 
-    [SerializeField, Range(0f, 100f)] private float chanceAtaqueCauda = 30f;
-    [SerializeField, Range(0f, 100f)] private float chanceSentar = 35f;
-
     private bool ataqueCauda;
-    private bool sentada;
-    private bool levantando;
-    private float limiteLevantar;
+    private string ultimoEstadoAnimado;
 
-    private bool AtaqueAvanca => !ataqueCauda;
-
-    private void PrepararVarianteAtaque() =>
-        ataqueCauda = Random.value * 100f < chanceAtaqueCauda || chanceAtaqueCauda >= 100f;
+    private void PrepararVarianteAtaque() => ataqueCauda = Random.value < 0.5f;
 
     private void AnimarEstado(Estado estado)
     {
-        sentada = estado == Estado.Observando && (Random.value * 100f < chanceSentar || chanceSentar >= 100f);
-        levantando = false;
-
         switch (estado)
         {
-            case Estado.Patrulhando: Tocar("Fox_Walk_InPlace"); break;
-            case Estado.Perseguindo: Tocar("Fox_Run_InPlace"); break;
-            case Estado.Observando: Tocar(sentada ? "Fox_Sit1" : "Fox_Idle"); break;
-            case Estado.Atacando: Tocar(ataqueCauda ? "Fox_Attack_Tail" : "Fox_Attack_Paws"); break;
-            case Estado.TomandoDano: Tocar("Fox_Jump_Pivot_InPlace"); break;
-            case Estado.Morto: Tocar("Fox_Falling_Left"); break;
-            default: Tocar("Fox_Idle"); break;
+            case Estado.Patrulhando: Tocar("Andar"); break;
+            case Estado.Perseguindo: Tocar("Correr"); break;
+            case Estado.Observando: Tocar("Observar"); break;
+            case Estado.Atacando: Tocar(ataqueCauda ? "Ataque2" : "Ataque", true); break;
+            case Estado.Morto: Tocar("Morto", true); break;
+            // Sem clipe Dano em portugues: pausa, preservando a reacao e a vida.
+            default: Tocar("Parado"); break;
         }
     }
 
-    private bool AguardarFimObservacao()
-    {
-        if (!sentada || animator == null || animator.runtimeAnimatorController == null)
-            return false;
-
-        if (!levantando)
-        {
-            levantando = Tocar("Fox_Sit3_StandUp");
-            limiteLevantar = Time.time + 3f;
-            return levantando;
-        }
-
-        return Time.time < limiteLevantar && animator.GetCurrentAnimatorStateInfo(0).normalizedTime < 1f;
-    }
-
-    private bool Tocar(string estado)
+    private bool Tocar(string estado, bool reiniciar = false)
     {
         if (animator == null || animator.runtimeAnimatorController == null) return false;
         int hash = Animator.StringToHash("Base Layer." + estado);
+        // Tolera estado com espaco no fim do nome (ex.: "Andar " no controller).
+        if (!animator.HasState(0, hash)) hash = Animator.StringToHash("Base Layer." + estado + " ");
         if (!animator.HasState(0, hash)) return false;
+        if (!reiniciar && ultimoEstadoAnimado == estado &&
+            animator.GetCurrentAnimatorStateInfo(0).fullPathHash == hash) return true;
         animator.Play(hash, 0, 0f);
+        ultimoEstadoAnimado = estado;
         return true;
+    }
+
+    private float DuracaoClipRaposa(string nome, float fallback)
+    {
+        if (animator != null && animator.runtimeAnimatorController != null)
+            foreach (var clip in animator.runtimeAnimatorController.animationClips)
+                if (clip != null && clip.name == nome) return clip.length / Mathf.Max(0.01f, animator.speed);
+        return Mathf.Max(0.01f, fallback);
     }
 }

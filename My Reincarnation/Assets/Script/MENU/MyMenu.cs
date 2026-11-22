@@ -26,6 +26,18 @@ public class MyMenu : MonoBehaviour
 
     private int abaAtiva = -1;
 
+    /// <summary>Indice da aba aberta (-1 = nenhuma).</summary>
+    public int AbaAtiva => abaAtiva;
+
+    /// <summary>Disparado quando uma aba abre (true) ou fecha (false). Usado pelas sub-abas do inventario.</summary>
+    public event System.Action<AbaMenuDados, bool> AbaAlterada;
+
+    /// <summary>Permite que outros sistemas (ex.: InstaladorPaineisMenu) conhecam as abas configuradas.</summary>
+    public AbaMenuDados[] ObterAbas()
+    {
+        return abas;
+    }
+
     private void Awake()
     {
         for (int i = 0; i < abas.Length; i++)
@@ -76,6 +88,9 @@ public class MyMenu : MonoBehaviour
             FecharPainelInterno(abas[i]);
         }
 
+        if (abaAtiva >= 0 && abaAtiva < abas.Length)
+            AbaAlterada?.Invoke(abas[abaAtiva], false);
+
         abaAtiva = -1;
     }
 
@@ -88,16 +103,21 @@ public class MyMenu : MonoBehaviour
         {
             FecharPainelInterno(abas[indice]);
             abaAtiva = -1;
+            AbaAlterada?.Invoke(abas[indice], false);
             return;
         }
 
         // Fecha o painel anterior
         if (abaAtiva >= 0)
+        {
             FecharPainelInterno(abas[abaAtiva]);
+            AbaAlterada?.Invoke(abas[abaAtiva], false);
+        }
 
         // Abre o novo
         abaAtiva = indice;
         AbrirPainelInterno(abas[indice]);
+        AbaAlterada?.Invoke(abas[indice], true);
     }
 
     // ── Abrir / Fechar ────────────────────────────────────────

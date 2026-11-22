@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -13,6 +13,10 @@ using Random = UnityEngine.Random;
 [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
 public class TopeiraIA : MonoBehaviour, IDano
 {
+    // Ajuste por alvo, apenas em memoria: preserva o valor configurado no Inspector.
+    private readonly AproximacaoCorpoACorpo aproximacaoCombate = new AproximacaoCorpoACorpo();
+    private float DistanciaAtaqueEfetiva => aproximacaoCombate.Distancia(alvoPlayer, distanciaAtaque);
+
     #region 1. NUCLEO
     protected enum Estado { Parado, Patrulhando, Observando, Alerta, Perseguindo, Atacando, TomandoDano, Morto }
 
@@ -27,7 +31,6 @@ public class TopeiraIA : MonoBehaviour, IDano
 
     public bool Morto => morto;
 
-    protected void Reset() => AjustarCapsule();
 
     protected void Awake()
     {
@@ -71,13 +74,17 @@ public class TopeiraIA : MonoBehaviour, IDano
         raioCampoVisao = Mathf.Max(0f, raioCampoVisao);
         distanciaIniciarPerseguicao = Mathf.Clamp(distanciaIniciarPerseguicao, 0f, raioCampoVisao);
         alcanceAtaque = Mathf.Max(0.1f, alcanceAtaque);
-        duracaoAnimacaoAtaque = Mathf.Max(atrasoInvestida + duracaoInvestida, duracaoAnimacaoAtaque);
+        duracaoInvestida = Mathf.Max(0.05f, duracaoInvestida);
+        duracaoRetorno = Mathf.Max(0.05f, duracaoRetorno);
         NormalizarDrops();
     }
 
     protected void Update()
     {
         if (morto) return;
+        // A queda nao e patrulha, rota bloqueada ou oportunidade de iniciar ataque.
+        if (!estaApoiada && !emAtaque) return;
+        if (!comportamentoIniciado) IniciarComportamento();
         AtualizarDeteccao();
         AtualizarEstado();
     }
@@ -205,7 +212,7 @@ public class TopeiraIA : MonoBehaviour, IDano
     #region 3. PATRULHA
     [Tooltip("Pontos manuais. Se vazio e 'Gerar Pontos Automaticamente' ligado, cria pontos em volta.")]
     [SerializeField] private Transform[] pontosPatrulha;
-    [SerializeField, Min(0f)] private float velocidadePatrulha = 1.2f;
+    [SerializeField, Min(0f)] private float velocidadePatrulha = 1.4f;
     [SerializeField, Min(0.05f)] private float distanciaChegadaPonto = 0.4f;
     [SerializeField, Min(0f)] private float tempoObservando = 2f;
     [SerializeField] private bool gerarPontosAutomaticamente = true;
@@ -437,8 +444,6 @@ public class TopeiraIA : MonoBehaviour, IDano
 
     #region 5. MOVIMENTO (fisica)
     [SerializeField] private Rigidbody rb;
-    [Tooltip("Ajusta a capsula pelos Renderers filhos ao iniciar o jogo.")]
-    [SerializeField] private bool ajustarCapsuleAoModelo = true;
     [SerializeField, Min(0f)] private float velocidadeRotacao = 8f;
     [SerializeField] private LayerMask camadasSolo = ~0;
     [SerializeField, Range(1f, 60f)] private float inclinacaoMaxima = 45f;
@@ -452,6 +457,29 @@ public class TopeiraIA : MonoBehaviour, IDano
     [SerializeField, Min(0.01f)] private float distanciaParada = 0.05f;
 
     private CapsuleCollider capsula;
+    private bool estaApoiada;
+    private float ultimoContatoSolo = float.NegativeInfinity;
+    private Vector3 normalContatoSolo = Vector3.up;
+
+    private void OnCollisionEnter(Collision colisao) => RegistrarApoio(colisao);
+    private void OnCollisionStay(Collision colisao) => RegistrarApoio(colisao);
+
+    private void RegistrarApoio(Collision colisao)
+    {
+        if (colisao.collider == null || emInvestida || morto) return;
+        if ((camadasSolo.value & (1 << colisao.collider.gameObject.layer)) == 0) return;
+        if (colisao.collider.GetComponentInParent<IDano>() != null) return;
+        float minimo = Mathf.Cos(inclinacaoMaxima * Mathf.Deg2Rad);
+        for (int i = 0; i < colisao.contactCount; i++)
+        {
+            Vector3 normal = colisao.GetContact(i).normal;
+            if (normal.y < minimo) continue;
+            ultimoContatoSolo = Time.fixedTime;
+            normalContatoSolo = normal;
+            return;
+        }
+    }
+
     private readonly RaycastHit[] hitsSolo = new RaycastHit[16];
     private Vector3 destinoMovimento;
     private float velocidadeMovimento;
@@ -466,9 +494,8 @@ public class TopeiraIA : MonoBehaviour, IDano
     {
         rb = rb != null ? rb : GetComponent<Rigidbody>();
         capsula = GetComponent<CapsuleCollider>();
-        if (ajustarCapsuleAoModelo) AjustarCapsule();
 
-        capsula.direction = 1;
+        // Preserva center, radius, height e direction definidos manualmente no collider.
         rb.constraints |= RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         yawAlvo = transform.eulerAngles.y;
@@ -514,10 +541,23 @@ public class TopeiraIA : MonoBehaviour, IDano
 
         Vector3 pe = PontoNoPe();
         bool noSolo = ProcurarSolo(pe + Vector3.up * alturaSondaSolo, alturaSondaSolo + toleranciaSolo, out RaycastHit solo);
-        Vector3 normal = noSolo ? solo.normal : Vector3.up;
+        bool contatoRecente = Time.fixedTime - ultimoContatoSolo <= Time.fixedDeltaTime * 1.5f;
+        // Rigidbodies adormecidos nao recebem Stay; confirmar apoio proximo nesse caso.
+        bool apoioDormindo = rb.IsSleeping() && noSolo && solo.distance <= alturaSondaSolo + 0.03f;
+        estaApoiada = contatoRecente || apoioDormindo;
+        if (!estaApoiada)
+        {
+            tempoSemProgresso = 0f;
+            ultimaPosicaoComProgresso = rb.position;
+            // Nao zerar Y: a aceleracao da gravidade precisa acumular durante a queda.
+            Vector3 velocidadeQueda = rb.linearVelocity;
+            rb.linearVelocity = new Vector3(0f, velocidadeQueda.y, 0f);
+            return;
+        }
+        Vector3 normal = contatoRecente ? normalContatoSolo : solo.normal;
 
         Vector3 horizontal = Vector3.zero;
-        if (movendo && noSolo)
+        if (movendo && estaApoiada)
         {
             Vector3 dir = destinoMovimento - rb.position;
             dir.y = 0f;
@@ -532,11 +572,8 @@ public class TopeiraIA : MonoBehaviour, IDano
 
         AtualizarProgresso();
 
-        // Sem contato com o solo, a gravidade continua sendo a unica aceleracao vertical.
-        // Subindo ladeira a propria velocidade vertical comandada passa de 0,5: nao conta como "no ar".
-        bool apoiado = noSolo && rb.linearVelocity.y <= Mathf.Max(0.5f, horizontal.y + 0.5f);
-        float vertical = apoiado ? horizontal.y : rb.linearVelocity.y;
-        rb.linearVelocity = new Vector3(horizontal.x, vertical, horizontal.z);
+        // Ajuste tangencial apenas com contato fisico, nunca pela sonda distante.
+        rb.linearVelocity = new Vector3(horizontal.x, horizontal.y, horizontal.z);
     }
 
     private bool PassoSeguro(Vector3 pe, Vector3 dir)
@@ -609,30 +646,10 @@ public class TopeiraIA : MonoBehaviour, IDano
         return true;
     }
 
-    private void AjustarCapsule()
-    {
-        CapsuleCollider cap = GetComponent<CapsuleCollider>();
-        Renderer[] renderers = GetComponentsInChildren<Renderer>();
-        if (cap == null || renderers.Length == 0) return;
-
-        Bounds b = renderers[0].bounds;
-        for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
-
-        Vector3 escala = transform.lossyScale;
-        float escalaXZ = Mathf.Max(0.001f, Mathf.Max(Mathf.Abs(escala.x), Mathf.Abs(escala.z)));
-        float escalaY = Mathf.Max(0.001f, Mathf.Abs(escala.y));
-        float raio = Mathf.Max(0.05f, Mathf.Min(b.extents.x, b.extents.z) * 0.9f);
-        float altura = Mathf.Max(raio * 2f, b.size.y);
-
-        cap.direction = 1;
-        cap.radius = raio / escalaXZ;
-        cap.height = altura / escalaY;
-        cap.center = transform.InverseTransformPoint(new Vector3(b.center.x, b.min.y + altura * 0.5f, b.center.z));
-    }
     #endregion
 
     #region 6. ATAQUE (ataque + combate + investida)
-    [SerializeField, Min(0f)] private float velocidadePerseguicao = 2.4f;
+    [SerializeField, Min(0f)] private float velocidadePerseguicao = 2.6f;
     [Tooltip("Distancia (plana) ao alvo em que comeca o ataque.")]
     [SerializeField, Min(0.1f)] private float distanciaAtaque = 1.3f;
 
@@ -645,25 +662,27 @@ public class TopeiraIA : MonoBehaviour, IDano
     [SerializeField] private LayerMask layersAtaque = ~0;
 
     [SerializeField, Min(0f)] private float distanciaInvestida = 0.8f;
-    [SerializeField, Min(0f)] private float alturaInvestida = 0.1f;
-    [SerializeField, Min(0.01f)] private float duracaoInvestida = 0.35f;
-    [Tooltip("Espera depois de iniciar a animacao ate a investida sair (clip Ataque dura ~1.9 s).")]
-    [SerializeField, Min(0f)] private float atrasoInvestida = 0.8f;
-    [SerializeField, Min(0.1f)] private float duracaoAnimacaoAtaque = 1.9f;
+    [SerializeField, Min(0f)] private float alturaInvestida = 0.55f;
+    [SerializeField, Min(0.01f)] private float duracaoInvestida = 0.4f;
     [SerializeField, Min(0f)] private float cooldownAtaque = 1.2f;
     [SerializeField, Min(0.05f)] private float raioVerificacaoColisaoInvestida = 0.3f;
     [SerializeField] private LayerMask layersBloqueioInvestida = ~0;
     [SerializeField, Min(0f)] private float margemParedeInvestida = 0.15f;
 
+    [SerializeField, Min(0.05f)] private float duracaoRetorno = 0.4f;
+    private bool fisicaSaltoAlterada, gravidadeAntesSalto, cinematicoAntesSalto;
     private bool emAtaque;
     private bool emInvestida;
     private bool impactoResolvido;
+    private bool velocidadeAnimacaoAlterada;
+    private float velocidadeAnimacaoAnterior;
+    private readonly List<Vector3> caminhoSalto = new List<Vector3>(64);
     private float proximoAtaque;
     private Coroutine rotinaAtaque;
     private readonly RaycastHit[] hitsAtaque = new RaycastHit[16];
     private readonly Collider[] sobrepostosAtaque = new Collider[16];
 
-    private bool PodeAtacar => !emAtaque && Time.time >= proximoAtaque;
+    private bool PodeAtacar => estaApoiada && !emAtaque && Time.time >= proximoAtaque;
 
     public int DanoAtaque
     {
@@ -677,11 +696,14 @@ public class TopeiraIA : MonoBehaviour, IDano
 
     private void IniciarAtaque()
     {
+        aproximacaoCombate.Iniciar(alvoPlayer, alvoPlayer != null ? DistanciaXZ(transform.position, PosicaoAlvo) : float.PositiveInfinity);
         if (!PodeAtacar || alvoPlayer == null) return;
 
         TocarSomUmaVez(somAtacar, volumeAtacar);
         PrepararVarianteAtaque();
         MudarEstado(Estado.Atacando);
+        if (animator != null && animator.HasState(0, Animator.StringToHash("Base Layer.Ataque")))
+            animator.Play("Base Layer.Ataque", 0, 0f);
         rotinaAtaque = StartCoroutine(RotinaAtaque(alvoPlayer));
     }
 
@@ -696,6 +718,8 @@ public class TopeiraIA : MonoBehaviour, IDano
         if (emAtaque) proximoAtaque = Time.time + cooldownAtaque;
         emAtaque = false;
         emInvestida = false;
+        RestaurarFisicaSalto();
+        RestaurarVelocidadeAnimacao();
     }
 
     private IEnumerator RotinaAtaque(Transform alvo)
@@ -703,78 +727,146 @@ public class TopeiraIA : MonoBehaviour, IDano
         emAtaque = true;
         impactoResolvido = false;
 
-        yield return new WaitForSeconds(atrasoInvestida);          // preparacao (animacao)
-        float tempoAvanco = AtaqueAvanca ? duracaoInvestida : 0f;
-        if (AtaqueAvanca) yield return Investida(alvo);
-        if (!impactoResolvido) ResolverImpactoAtaque(alvo);        // golpe
-
-        float restante = duracaoAnimacaoAtaque - atrasoInvestida - tempoAvanco;
-        if (restante > 0f) yield return new WaitForSeconds(restante);
+        // A animacao e a decolagem comecam no mesmo frame, sem espera anterior.
+        SincronizarAnimacaoSalto();
+        try
+        {
+            if (AtaqueAvanca) yield return Investida(alvo);
+            if (!impactoResolvido && !morto) ResolverImpactoAtaque(alvo);
+        }
+        finally { RestaurarVelocidadeAnimacao(); }
 
         emAtaque = false;
         rotinaAtaque = null;
         proximoAtaque = Time.time + cooldownAtaque;
     }
 
+    private void SincronizarAnimacaoSalto()
+    {
+        if (animator == null || animator.runtimeAnimatorController == null) return;
+        foreach (AnimationClip clip in animator.runtimeAnimatorController.animationClips)
+        {
+            if (clip == null || clip.name != "Ataque") continue;
+            velocidadeAnimacaoAnterior = animator.speed;
+            velocidadeAnimacaoAlterada = true;
+            animator.speed = clip.length / Mathf.Max(0.1f, duracaoInvestida + duracaoRetorno);
+            return;
+        }
+    }
+
+    private void RestaurarVelocidadeAnimacao()
+    {
+        if (!velocidadeAnimacaoAlterada) return;
+        if (animator != null) animator.speed = velocidadeAnimacaoAnterior;
+        velocidadeAnimacaoAlterada = false;
+    }
+
     // ---- Investida ----
+    // Guarda o ponto da decolagem uma unica vez. O alvo nao arrasta a trajetoria.
     private IEnumerator Investida(Transform alvo)
     {
         Vector3 inicio = rb.position;
         Vector3 direcao = alvo != null ? PosicaoAlvo - inicio : transform.forward;
         direcao.y = 0f;
         direcao = direcao.sqrMagnitude > 0.0001f ? direcao.normalized : transform.forward;
-
         yawAlvo = Quaternion.LookRotation(direcao).eulerAngles.y;
         rb.rotation = Quaternion.Euler(0f, yawAlvo, 0f);
-
-        float distancia = distanciaInvestida;
-        if (alvo != null) distancia = Mathf.Min(distancia, DistanciaXZ(inicio, PosicaoAlvo)); // nao atravessa o alvo
-
+        float distancia = Mathf.Max(0f, distanciaInvestida);
+        if (alvo != null) distancia = Mathf.Min(distancia, DistanciaXZ(inicio, PosicaoAlvo));
+        PararMovimento();
         emInvestida = true;
-        rb.linearVelocity = Vector3.zero;
-
-        float duracao = Mathf.Max(0.01f, duracaoInvestida);
-        float tempo = 0f;
-        bool bloqueada = false;
-
-        while (tempo < duracao && !morto)
+        estaApoiada = false;
+        ultimoContatoSolo = float.NegativeInfinity;
+        gravidadeAntesSalto = rb.useGravity;
+        cinematicoAntesSalto = rb.isKinematic;
+        fisicaSaltoAlterada = true;
+        if (!rb.isKinematic) rb.linearVelocity = Vector3.zero;
+        rb.useGravity = false;
+        rb.isKinematic = true;
+        try
         {
-            yield return new WaitForFixedUpdate();
-            tempo += Time.fixedDeltaTime;
-            float k = Mathf.Clamp01(tempo / duracao);
-
-            Vector3 proxima = inicio + direcao * (distancia * k);
-            proxima.y = inicio.y + Mathf.Sin(k * Mathf.PI) * alturaInvestida;
-
-            if (InvestidaBloqueada(rb.position, proxima)) { bloqueada = true; break; }
-            rb.MovePosition(proxima);
+            caminhoSalto.Clear();
+            caminhoSalto.Add(inicio);
+            yield return PercorrerArco(inicio, inicio + direcao * distancia, alturaInvestida, duracaoInvestida);
+            if (morto || !emAtaque) yield break;
+            // O golpe acontece na ponta da investida, nunca novamente no retorno.
+            if (!impactoResolvido) ResolverImpactoAtaque(alvo);
+            yield return RetornarPeloCaminho();
         }
+        finally { emInvestida = false; RestaurarFisicaSalto(); }
+    }
 
-        rb.linearVelocity = Vector3.zero;
-        emInvestida = false;
+    private static Vector3 PosicaoArco(Vector3 inicio, Vector3 fim, float altura, float progresso)
+    {
+        float t = Mathf.Clamp01(progresso);
+        // Endpoints exatos evitam acumular deslocamento entre ataques.
+        if (t >= 1f) return fim;
+        return Vector3.Lerp(inicio, fim, t) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * Mathf.Max(0f, altura));
+    }
 
-        // Bateu em algo: o golpe sai agora, no ponto de contato.
-        if (bloqueada && !morto) ResolverImpactoAtaque(alvo);
+    private IEnumerator PercorrerArco(Vector3 inicio, Vector3 fim, float altura, float duracao)
+    {
+        float tempo = 0f;
+        duracao = Mathf.Max(0.05f, duracao);
+        while (tempo < duracao && !morto && emAtaque)
+        {
+            tempo += Time.fixedDeltaTime;
+            Vector3 proxima = PosicaoArco(inicio, fim, altura, tempo / duracao);
+            if (InvestidaBloqueada(rb.position, proxima)) yield break;
+            rb.MovePosition(proxima);
+            caminhoSalto.Add(proxima);
+            yield return new WaitForFixedUpdate();
+        }
+    }
+
+    private IEnumerator RetornarPeloCaminho()
+    {
+        // Repassa os pontos seguros da ida, sem recalcular a direcao pelo jogador.
+        int ultimo = caminhoSalto.Count - 1;
+        if (ultimo <= 0) yield break;
+        float tempo = 0f;
+        while (tempo < duracaoRetorno && !morto && emAtaque)
+        {
+            float proximoTempo = Mathf.Min(duracaoRetorno, tempo + Time.fixedDeltaTime);
+            float indice = ultimo * (1f - proximoTempo / Mathf.Max(0.05f, duracaoRetorno));
+            int inferior = Mathf.FloorToInt(indice);
+            Vector3 proxima = Vector3.Lerp(caminhoSalto[inferior], caminhoSalto[Mathf.Min(inferior + 1, ultimo)], indice - inferior);
+            if (InvestidaBloqueada(rb.position, proxima)) yield break;
+            rb.MovePosition(proxima);
+            tempo = proximoTempo;
+            yield return new WaitForFixedUpdate();
+        }
+    }
+
+    private void RestaurarFisicaSalto()
+    {
+        if (!fisicaSaltoAlterada) return;
+        fisicaSaltoAlterada = false;
+        if (rb == null) return;
+        rb.isKinematic = cinematicoAntesSalto;
+        rb.useGravity = gravidadeAntesSalto;
+        if (!rb.isKinematic) rb.linearVelocity = Vector3.zero;
     }
 
     private bool InvestidaBloqueada(Vector3 de, Vector3 para)
     {
         Vector3 delta = para - de;
-        delta.y = 0f;
         float passo = delta.magnitude;
-        if (passo < 0.0001f) return false;
-
-        float raio = Mathf.Min(raioVerificacaoColisaoInvestida, Mathf.Max(0.05f, alturaOrigemAtaque - 0.05f));
-        Vector3 origem = de + Vector3.up * Mathf.Max(alturaOrigemAtaque, raio + 0.05f);
-        int n = Physics.SphereCastNonAlloc(origem, raio, delta / passo, hitsAtaque, passo + margemParedeInvestida,
-            layersBloqueioInvestida, QueryTriggerInteraction.Ignore);
-        if (n == hitsAtaque.Length) return true; // resultado incompleto: nao arriscar
-
+        if (passo < 0.0001f || capsula == null) return false;
+        Bounds bounds = capsula.bounds;
+        float raio = Mathf.Max(0.01f, Mathf.Max(bounds.extents.x, bounds.extents.z) - 0.015f);
+        float eixo = Mathf.Max(0f, bounds.extents.y - raio);
+        Vector3 centro = bounds.center + de - transform.position;
+        int n = Physics.CapsuleCastNonAlloc(centro + Vector3.up * eixo, centro - Vector3.up * eixo,
+            raio, delta / passo, hitsAtaque, passo, layersBloqueioInvestida, QueryTriggerInteraction.Ignore);
+        if (n == hitsAtaque.Length) return true;
         for (int i = 0; i < n; i++)
         {
             Collider c = hitsAtaque[i].collider;
             if (c == null || PertenceAEsta(c)) continue;
-            if (hitsAtaque[i].normal.y >= 0.7f) continue; // chao caminhavel nao bloqueia
+            // Aceita tocar o piso, mas nao atravessar um piso acima do destino.
+            float peDestino = centro.y - bounds.extents.y + delta.y;
+            if (hitsAtaque[i].normal.y >= 0.7f && peDestino >= hitsAtaque[i].point.y - 0.03f) continue;
             return true;
         }
         return false;
@@ -818,7 +910,12 @@ public class TopeiraIA : MonoBehaviour, IDano
             if (hitsAtaque[i].distance < menor) { menor = hitsAtaque[i].distance; contato = c; }
         }
 
-        if (contato != null) AplicarGolpeNoContato(contato, alvo);
+        if (contato != null)
+        {
+            aproximacaoCombate.Contato();
+            AplicarGolpeNoContato(contato, alvo);
+        }
+        else aproximacaoCombate.Errou(distanciaAtaque);
     }
 
     private void AplicarGolpeNoContato(Collider contato, Transform alvo)
@@ -1107,15 +1204,18 @@ public class TopeiraIA : MonoBehaviour, IDano
             rb.angularVelocity = Vector3.zero;
         }
         if (capsula != null) capsula.enabled = true;
+        if (animator != null) { animator.enabled = true; animator.applyRootMotion = false; }
         AtualizarCacheAnimator();
 
         comportamentoIniciado = false;
+        estaApoiada = false;
+        ultimoContatoSolo = float.NegativeInfinity;
         IniciarComportamento();
     }
 
     private void IniciarComportamento()
     {
-        if (comportamentoIniciado) return;
+        if (comportamentoIniciado || !estaApoiada) return;
         comportamentoIniciado = true;
 
         if (QuantidadePontosValidos() == 0 && gerarPontosAutomaticamente) GerarPontosAutomaticos();
@@ -1160,6 +1260,9 @@ public class TopeiraIA : MonoBehaviour, IDano
     private void AplicarAnimacao(bool andar, bool ataque, bool dano, bool morte)
     {
         if (animator == null) return;
+        string estado = morte ? "Morto" : dano ? "Dano" : ataque ? "Ataque" : andar ? "Andar" : "Parado";
+        int hash = Animator.StringToHash("Base Layer." + estado);
+        if (animator.HasState(0, hash)) animator.Play(hash, 0, 0f);
         if (temAndar) animator.SetBool(AndarHash, andar);
         if (temAtaque) animator.SetBool(AtaqueHash, ataque);
         if (temDano) animator.SetBool(DanoHash, dano);
@@ -1322,7 +1425,7 @@ public class TopeiraIA : MonoBehaviour, IDano
         }
 
         Vector3 posicaoAlvo = PosicaoAlvo;
-        if (DistanciaXZ(transform.position, posicaoAlvo) <= distanciaAtaque)
+        if (DistanciaXZ(transform.position, posicaoAlvo) <= DistanciaAtaqueEfetiva)
         {
             PararMovimento();
             OlharPara(posicaoAlvo);

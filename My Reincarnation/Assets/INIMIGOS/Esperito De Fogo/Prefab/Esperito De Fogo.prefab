@@ -31,7 +31,7 @@ Transform:
   m_Children:
   - {fileID: 4201210078927136}
   m_Father: {fileID: 4966007699546920}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: -27.383163}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: -60.650574}
 --- !u!1 &1215002072254110
 GameObject:
   m_ObjectHideFlags: 0
@@ -183,7 +183,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4574649352997690}
-  m_LocalEulerAnglesHint: {x: 6.435254e-14, y: -3.217627e-14, z: 1.7746243e-14}
+  m_LocalEulerAnglesHint: {x: 5.086738e-14, y: -2.5487384e-14, z: -0.048364192}
 --- !u!1 &1467097521789780
 GameObject:
   m_ObjectHideFlags: 0
@@ -214,7 +214,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4836351918659748}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: -0.048364446}
 --- !u!1 &1497842698705604
 GameObject:
   m_ObjectHideFlags: 0
@@ -248,7 +248,7 @@ Transform:
   - {fileID: 4372769990449160}
   - {fileID: 4836351918659748}
   m_Father: {fileID: 4788319935855200}
-  m_LocalEulerAnglesHint: {x: 0, y: -90, z: 134.4345}
+  m_LocalEulerAnglesHint: {x: 0, y: -90, z: -174.33627}
 --- !u!1 &1713781036754730
 GameObject:
   m_ObjectHideFlags: 0
@@ -286,6 +286,8 @@ Transform:
   - {fileID: 4966007699546920}
   - {fileID: 4244191954350522}
   - {fileID: 802933439047733317}
+  - {fileID: 871532297695883586}
+  - {fileID: 1019982597928909476}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
 --- !u!95 &6844499179750071433
@@ -371,7 +373,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EsperitoDeFogoIA
   vidaMaxima: 25
-  nivelMonstro: 6
+  nivelMonstro: 7
   atributosPorNivel: 1
   nomeMonstro: "Esp\xEDrito de Fogo"
   textoNomeMonstro: {fileID: 8483052548254871507}
@@ -392,20 +394,30 @@ MonoBehaviour:
   distanciaChegadaPonto: 0.35
   tempoObservando: 2
   tagPlayer: Player
-  distanciaVisao: 10
-  anguloVisao: 120
+  distanciaVisao: 40
+  anguloVisao: 204
   layerObstaculos:
     serializedVersion: 2
     m_Bits: 0
   tempoMemoriaJogador: 4
-  distanciaAtaque: 1.6
+  distanciaAtaque: 30
   velocidadePerseguicao: 4
-  cooldownAtaque: 1.3
+  cooldownAtaque: 5
   danoAtaque: 12
   tempoAnimacaoAtaque: 0.85
   tempoParaDestruir: 2
+  idRespawnMonstro: Espirito De Fogo
+  criarNavMeshAgentSeAusente: 0
+  pontoSaidaBolaDeFogo: {fileID: 1019982597928909476}
+  prefabBolaDeFogo: {fileID: 2392237326868437532, guid: 8ab350cf4679e2642855b658a6e977e1, type: 3}
+  distanciaMinimaPlayer: 6
+  margemRecuo: 0.75
+  velocidadeRecuo: 0.75
+  velocidadeBolaDeFogo: 8
+  aumentoVelocidadeBolaPorNivel: 0.35
+  atrasoDisparo: 0.35
   anim: {fileID: 6844499179750071433}
-  audioSource: {fileID: 0}
+  audioSource: {fileID: 9200431869941673865}
   somAndar: {fileID: 0}
   somAtacar: {fileID: 0}
   somDano: {fileID: 0}
@@ -543,7 +555,7 @@ Transform:
   m_Children:
   - {fileID: 4337812796121360}
   m_Father: {fileID: 4966007699546920}
-  m_LocalEulerAnglesHint: {x: 1.2178671e-15, y: 1.8881651e-16, z: 8.812897}
+  m_LocalEulerAnglesHint: {x: 9.63194e-16, y: 1.4849983e-16, z: 8.764532}
 --- !u!1 &1798525600516028
 GameObject:
   m_ObjectHideFlags: 0
@@ -574,7 +586,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4372769990449160}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: -0.048364446}
 --- !u!1 &1911034780301212
 GameObject:
   m_ObjectHideFlags: 0
@@ -606,7 +618,7 @@ Transform:
   m_Children:
   - {fileID: 4266849179980070}
   m_Father: {fileID: 4966007699546920}
-  m_LocalEulerAnglesHint: {x: -0.00000063672223, y: 0.000002291832, z: 151.66331}
+  m_LocalEulerAnglesHint: {x: -0.0000005019786, y: 0.0000018127654, z: 151.61496}
 --- !u!1 &440433144446361565
 GameObject:
   m_ObjectHideFlags: 0
@@ -632,7 +644,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 440433144446361565}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: 1, z: -0, w: -0.00000004371139}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -972,6 +984,68 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!1 &3123620953169378231
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 871532297695883586}
+  m_Layer: 0
+  m_Name: GameObject
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &871532297695883586
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3123620953169378231}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.57, z: 0.56}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4788319935855200}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &3627533942935450958
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1019982597928909476}
+  m_Layer: 0
+  m_Name: PontoSaidaBolaDeFogo
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1019982597928909476
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3627533942935450958}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.61580807, z: 0.7149299}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4788319935855200}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &3996479515656925299
 GameObject:
   m_ObjectHideFlags: 0
@@ -999,7 +1073,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3996479515656925299}
-  m_LocalRotation: {x: -0, y: -1, z: -0, w: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 0.010656428, y: 0.010656428, z: 0.010656428}
   m_ConstrainProportionsScale: 0
@@ -1011,7 +1085,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 1.459}
+  m_AnchoredPosition: {x: 0.316, y: 1.693}
   m_SizeDelta: {x: 1, y: 1}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!223 &7605872732222689561
@@ -1094,7 +1168,7 @@ MonoBehaviour:
   buscarCameraLocalMultiplayer: 1
   tagCameraLocal: MainCamera
   olharParaCamera: 1
-  inverterDirecao: 0
+  inverterDirecao: 1
   manterVertical: 1
 --- !u!1 &4297560417092595175
 GameObject:

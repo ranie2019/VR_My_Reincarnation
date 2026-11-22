@@ -102,7 +102,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3440667822545410802}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: 1, z: -0, w: -0.00000004371139}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -279,7 +279,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 7
+  m_text: 8
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
   m_sharedMaterial: {fileID: 2164040, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
@@ -390,7 +390,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 1.77}
+  m_AnchoredPosition: {x: 0.195, y: 1.77}
   m_SizeDelta: {x: 1, y: 1}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!223 &3356093619343917603
@@ -473,7 +473,7 @@ MonoBehaviour:
   buscarCameraLocalMultiplayer: 1
   tagCameraLocal: MainCamera
   olharParaCamera: 1
-  inverterDirecao: 0
+  inverterDirecao: 1
   manterVertical: 1
 --- !u!1 &4722584343001232307
 GameObject:
@@ -787,15 +787,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 2593457bc342b964f9661c19259376f1, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 46.7
+      value: 36
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 2593457bc342b964f9661c19259376f1, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 26
+      value: 50
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 2593457bc342b964f9661c19259376f1, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -623
+      value: -51.4
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 2593457bc342b964f9661c19259376f1, type: 3}
       propertyPath: m_LocalRotation.w
@@ -1011,9 +1011,6 @@ PrefabInstance:
       addedObject: {fileID: 4637866353330349519}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 2593457bc342b964f9661c19259376f1, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 8254489244228254811}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 2593457bc342b964f9661c19259376f1, type: 3}
-      insertIndex: -1
       addedObject: {fileID: 4520528126492532863}
     - targetCorrespondingSourceObject: {fileID: 2018522135773944601, guid: 2593457bc342b964f9661c19259376f1, type: 3}
       insertIndex: -1
@@ -1178,11 +1175,10 @@ MonoBehaviour:
   vidaMaxima: 30
   nomeMonstro: Goblin
   textoNomeMonstro: {fileID: 713540978274954396}
-  nivelMonstro: 7
+  nivelMonstro: 8
   atributosPorNivel: 1
   textoNivel: {fileID: 4199805278491578678}
   vidaAtual: 30
-  tempoAnimacaoDano: 0.35
   tempoParaMorrer: 3
   imagemBarraVida: {fileID: 6714023468221369405}
   canvasVida: {fileID: 3356093619343917603}
@@ -1202,29 +1198,29 @@ MonoBehaviour:
   quantidadePontosAuto: 4
   raioPatrulhaAuto: 4
   tagPlayer: Player
-  raioCampoVisao: 8
-  anguloCampoVisao: 120
+  raioCampoVisao: 30
+  anguloCampoVisao: 220
   layersObstaculo:
     serializedVersion: 2
     m_Bits: 0
-  distanciaIniciarPerseguicao: 5
+  distanciaIniciarPerseguicao: 20
   velocidadePerseguicao: 2
-  distanciaAtaque: 1.8
+  distanciaAtaque: 1.5
   danoAtaque: 15
-  pontoOrigemAtaque: {fileID: 0}
+  pontoOrigemAtaque: {fileID: 5808154508528668203}
   alturaOrigemAtaque: 1.1
-  raioAtaque: 0.4
-  alcanceAtaque: 1.6
+  raioAtaque: 0.5
+  alcanceAtaque: 1.2
   layersAtaque:
     serializedVersion: 2
     m_Bits: 4294967295
-  atrasoImpactoAtaque: 0.4
+  pontoImpactoNormalizado: 0.6
   cooldownAtaque: 1.4
   idRespawnMonstro: Goblin
   desenharGizmos: 1
   desenharGizmosSempre: 1
   alturaOlhos: 1.4
-  pontoOlhos: {fileID: 0}
+  pontoOlhos: {fileID: 5808154508528668203}
   prefabsSpawnNormal: []
   prefabsSpawnMissao: []
   darReinAoMorrer: 1
@@ -1240,22 +1236,9 @@ MonoBehaviour:
   volumeAtacar: 1
   volumeDano: 1
   volumeMorrer: 1
-  animacao: {fileID: 8254489244228254811}
+  animatorIntegrado: {fileID: 7081118511351719599}
   rb: {fileID: 4934637652049268179}
   usarNavMeshAgent: 1
---- !u!114 &8254489244228254811
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6616180842985100433}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f215d4fa1305bd54d8f06180cbe2111e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GoblinAnimacao
-  animator: {fileID: 0}
 --- !u!82 &4520528126492532863
 AudioSource:
   m_ObjectHideFlags: 0
