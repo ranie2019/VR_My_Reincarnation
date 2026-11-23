@@ -168,6 +168,7 @@ public class SlimeIA : MonoBehaviour, IDano
     private int indicePatrulha = -1;
     private float tempoRestanteObservando;
     private float proximaBuscaPlayer;
+    private float proximaTentativaSairDeParado;
     private float proximoAtaque;
     private Coroutine rotinaDano;
     private Coroutine rotinaInvestidaAtaque;
@@ -561,6 +562,20 @@ public class SlimeIA : MonoBehaviour, IDano
                 {
                     MudarEstado(EstadoSlime.Alerta);
                     break;
+                }
+
+                // Parado nao e estado final: sem player por perto, tenta voltar a patrulhar.
+                if (estadoAtual == EstadoSlime.Parado && Time.time >= proximaTentativaSairDeParado)
+                {
+                    proximaTentativaSairDeParado = Time.time + 2f;
+                    if (QuantidadePontosValidos() == 0 && gerarPontosAutomaticamente)
+                        GerarPontosDePatrulhaAutomaticos();
+                    if (QuantidadePontosValidos() > 0)
+                    {
+                        EscolherProximoPontoAleatorio();
+                        MudarEstado(EstadoSlime.Patrulhando);
+                        break;
+                    }
                 }
 
                 PararMovimento();
@@ -2214,6 +2229,7 @@ public class SlimeIA : MonoBehaviour, IDano
         ultimoPlayerResponsavel = null;
         estadoAntesDano = EstadoSlime.Parado;
         proximaBuscaPlayer = 0f;
+        proximaTentativaSairDeParado = 0f;
         proximoAtaque = 0f;
         tempoRestanteObservando = 0f;
         estadoAtual = EstadoSlime.Parado;

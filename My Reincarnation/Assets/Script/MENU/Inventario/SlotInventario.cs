@@ -937,6 +937,17 @@ public class SlotInventario : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
             aguardarFrameVisualParaEscala = false;
             if (TentarRecalcularEscalaPendenteVisivel())
                 break;
+
+            if (tentativa == MaxTentativasRecalculoEscalaVisual - 1)
+            {
+                // Diagnostico: o item continua sem escala ajustada ao slot (aparece grande demais).
+                XRGrabInteractable itemPendente = itemGuardado != null ? itemGuardado : TopoDaPilha();
+                Debug.LogWarning("[SlotInventario] Escala visual nao ajustada apos " + MaxTentativasRecalculoEscalaVisual +
+                    " tentativas. slot=" + name + " item=" + (itemPendente != null ? itemPendente.name : "(nenhum)") +
+                    " aberto=" + inventarioAberto + " visivel=" + visivelNaRolagem +
+                    " pendente=" + (itemPendente != null && itensComEscalaVisualPendente.Contains(itemPendente)) +
+                    " registrada=" + (itemPendente != null && escalasVisuaisInventario.ContainsKey(itemPendente)), this);
+            }
         }
 
         rotinaRecalculoEscalaQuandoVisivel = null;

@@ -850,6 +850,13 @@ public class Espada : MonoBehaviour, IDano
     {
         public TMP_Text textoNome;
         public TMP_Text textoValor;
+        [Header("Comparacao com a arma do mesmo tipo empunhada")]
+        public GameObject setaUp;
+        public GameObject setaDown;
+        [Tooltip("Mostra somente o tamanho da diferenca, sem sinal. Ex.: 2 para +2 ou -2.")]
+        public TMP_Text textoDiferenca;
+        public GameObject sinalPositivo;
+        public GameObject sinalNegativo;
     }
 
     private static List<LinhaAtributoEspada> CriarLinhasPopup()
@@ -1074,13 +1081,68 @@ public class Espada : MonoBehaviour, IDano
         if (textoDescricao != null) textoDescricao.text = descricao ?? "";
         if (textoClasse != null) textoClasse.text = resultado.classe + (resultado.afinidade == AfinidadeDivinaManopla.Nenhuma ? "" : " - " + resultado.afinidade);
         if (textosValores == null) textosValores = CriarLinhasPopup();
+        Espada comparada = ObterArmaComparacao(playerPopup, out bool comparacaoDisponivel);
+        var linhasAtributos = CriarAtributosComparacao(resultado.atributos, comparada);
         for (int i = 0; i < textosValores.Count; i++)
         {
             var linha = textosValores[i]; if (linha == null) continue;
-            var v = i < 5 && i < resultado.atributos.Count ? resultado.atributos[i] : null;
+            var v = i < 5 && i < linhasAtributos.Count ? linhasAtributos[i] : null;
             if (linha.textoNome != null) linha.textoNome.text = v == null ? "" : v.atributo == TipoAtributoManopla.Mana ? "MP" : v.atributo.ToString();
             if (linha.textoValor != null) linha.textoValor.text = v == null ? "" : "+" + v.valor;
+            AtualizarComparacaoLinha(linha, v, comparada, comparacaoDisponivel);
         }
+    }
+
+    // Arma do mesmo tipo empunhada pelo player; sem nenhuma empunhada, compara com zero (igual as manoplas).
+    private Espada ObterArmaComparacao(StatusPlayer jogador, out bool disponivel)
+    {
+        disponivel = false;
+        if (jogador == null) return null;
+        Espada atual = null;
+        foreach (var espada in espadasAtivas)
+        {
+            if (espada == null || espada == this || espada.GetType() != GetType() || !espada.isActiveAndEnabled ||
+                EstadoItemInventario.EstaNoInventario(espada) || espada.GetStatusPlayerDonoAtual() != jogador) continue;
+            atual = espada; break;
+        }
+        if (atual == null) { disponivel = true; return null; }
+        disponivel = atual.Gerado;
+        return atual;
+    }
+
+    private static List<EquiparManoplas.ValorAtributo> CriarAtributosComparacao(
+        List<EquiparManoplas.ValorAtributo> candidata, Espada equipada)
+    {
+        var linhas = new List<EquiparManoplas.ValorAtributo>();
+        var tipos = new HashSet<TipoAtributoManopla>();
+        if (candidata != null)
+            foreach (var valor in candidata)
+                if (valor != null && tipos.Add(valor.atributo)) linhas.Add(valor);
+        if (equipada != null && equipada.resultado != null && equipada.resultado.atributos != null)
+            foreach (var valor in equipada.resultado.atributos)
+                if (valor != null && tipos.Add(valor.atributo))
+                    linhas.Add(new EquiparManoplas.ValorAtributo { atributo = valor.atributo, valor = 0 });
+        return linhas;
+    }
+
+    private static void AtualizarComparacaoLinha(LinhaAtributoEspada linha, EquiparManoplas.ValorAtributo valor,
+        Espada equipada, bool disponivel)
+    {
+        bool comparar = valor != null && disponivel;
+        long diferenca = comparar ? (long)valor.valor - (equipada != null ? equipada.ObterValor(valor.atributo) : 0) : 0;
+        bool maior = comparar && diferenca > 0;
+        bool menor = comparar && diferenca < 0;
+        DefinirIndicadorComparacao(linha.setaUp, maior);
+        DefinirIndicadorComparacao(linha.setaDown, menor);
+        DefinirIndicadorComparacao(linha.sinalPositivo, maior);
+        DefinirIndicadorComparacao(linha.sinalNegativo, menor);
+        if (linha.textoDiferenca != null)
+            linha.textoDiferenca.text = comparar ? Math.Abs(diferenca).ToString(CultureInfo.InvariantCulture) : string.Empty;
+    }
+
+    private static void DefinirIndicadorComparacao(GameObject indicador, bool ativo)
+    {
+        if (indicador != null && indicador.activeSelf != ativo) indicador.SetActive(ativo);
     }
     private void AtualizarRestricaoPopup(StatusPlayer player)
     {

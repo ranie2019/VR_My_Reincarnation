@@ -1,0 +1,33 @@
+AUDITORIA DA TRANSFERENCIA MCP -> PRINCIPAL - 23/11/2026
+
+Origem: D:\UnityMCP\My_Reincarnation
+Destino: D:\Unity Projetos\VR_My_Reincarnation\My Reincarnation
+
+RESULTADO
+Nenhum arquivo de Assets da origem esta ausente no principal: 10490 na origem, 10541 no destino (51 exclusivos do destino).
+Os 320 arquivos sob Assets/Script da origem foram comparados por SHA256 e coincidem.
+Docs (44 arquivos) e Tests (48 arquivos) coincidem por SHA256.
+Ambos usam Unity 6000.3.10f1.
+Nenhum GUID repetido foi encontrado nos arquivos .meta de Assets do principal.
+
+DIFERENCAS CONFIRMADAS
+- Packages/manifest.json e packages-lock.json: MCP 1.14.0 na origem, 1.14.1 no principal.
+- ProjectSettings.asset: simbolos UNITY_MCP_DEPS_49 -> UNITY_MCP_DEPS_50.
+- Cena Principal.unity: alturas de slimes, overrides de Canvas, referencias de interface, objetos de teste.
+- Slime Verde e Slime Verde 2: drops/probabilidades e usarNavMeshAgent (0 origem, 1 principal).
+- Luva Teste D/E: elementos e referencias da interface.
+- Picareta Metal: campos adicionais serializados de interface com referencias zero.
+- SampleScene.scenetemplate: lista de dependencias diferente.
+- Roboto-Bold SDF.asset: tamanho diferente; conteudo nao foi classificado nesta auditoria.
+
+O manifesto da transferencia anterior comprova que Cena Principal, Slime Verde, Slime Verde 2 e Luva Teste D/E foram copiados. Os hashes atuais da origem ainda correspondem aos hashes transferidos. Portanto as divergencias atuais nesses arquivos sao alteracoes posteriores no principal, nao omissoes da transferencia.
+
+EXCLUSIVOS DO PRINCIPAL
+51 arquivos em Assets: cenas _Recovery e seus metadados, recursos antigos de luvas e scripts AudioEspacial3D/GerenciadorAudio3D com metadados. Nao removidos.
+
+LIMITES E PENDENCIAS
+A varredura de presenca/tamanho abrangeu todos os Assets. A comparacao SHA256 de todos os arquivos grandes nao terminou e foi interrompida; nao se afirma igualdade binaria de todos os assets.
+Library/Temp/Logs/UserSettings, credenciais, saves locais e backups nao sao conteudo a copiar cegamente entre projetos.
+Os erros anteriores de salvamento ambiguo e autenticacao do plugin nao sao resolvidos por copiar os mesmos scripts. SaveManager.cs coincide nas duas copias.
+Nao foi executado Play nem teste no Quest nesta auditoria. Ausencia de arquivos faltantes nao significa ausencia de bugs.
+Nenhum arquivo de jogo foi alterado nesta analise. Nao sobrescrever a cena/prefabs novamente sem preservar as alteracoes locais.
