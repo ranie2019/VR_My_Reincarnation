@@ -1063,7 +1063,7 @@ public class StatusPlayer : MonoBehaviour
     private static int ObterBonusManopla(EquiparManoplas luva, TipoAtributoManopla atributo)
     {
         if (luva == null || !luva.JaEquipado || !luva.gameObject.activeInHierarchy) return 0;
-        var dados = luva.GetComponent<AtributosManoplas>();
+        var dados = luva.GetComponent<EquiparManoplas>();
         return dados != null ? dados.ObterValor(atributo) : 0;
     }
 

@@ -2,8 +2,8 @@
 using System.Collections;
 using System.Globalization;
 using TMPro;
-using ConfiguracaoClasse = AtributosManoplas.ConfiguracaoClasse;
-using FaixaAtributo = AtributosManoplas.FaixaAtributo;
+using ConfiguracaoClasse = EquiparManoplas.ConfiguracaoClasse;
+using FaixaAtributo = EquiparManoplas.FaixaAtributo;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -765,7 +765,7 @@ public class EquiparElmo : MonoBehaviour
 
     internal static double CalcularVidaRestante(double atual, double desgaste)
     {
-        return AtributosManoplas.CalcularVidaRestante(atual, desgaste);
+        return EquiparManoplas.CalcularVidaRestante(atual, desgaste);
     }
 
     public void RepararCompleto()
@@ -911,7 +911,7 @@ public class EquiparElmo : MonoBehaviour
         var estado = new EstadoGerado
         {
             nome = ObterNomePrefab(), descricao = descricao, classe = classe.classe,
-            afinidade = AtributosManoplas.SortearAfinidade(classe.classe, () => UnityEngine.Random.value)
+            afinidade = EquiparManoplas.SortearAfinidade(classe.classe, () => UnityEngine.Random.value)
         };
         for (int i = 0; i < quantidade; i++)
         {

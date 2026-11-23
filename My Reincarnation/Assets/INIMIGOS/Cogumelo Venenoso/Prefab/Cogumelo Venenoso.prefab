@@ -155,10 +155,10 @@ MonoBehaviour:
   reinMaximo: 0.05
   casasDecimaisSorteioRein: 5
   audioSource: {fileID: 7681495441978233076}
-  somAndar: {fileID: 0}
-  somAtacar: {fileID: 0}
-  somDano: {fileID: 0}
-  somMorrer: {fileID: 0}
+  somAndar: {fileID: 8300000, guid: 9da28b7e8602dad4a8943c44cb74a618, type: 3}
+  somAtacar: {fileID: 8300000, guid: 22dc16cac1ca9f645994320ae5f1cf7d, type: 3}
+  somDano: {fileID: 8300000, guid: 82c9bd4623880084e80451ed28253999, type: 3}
+  somMorrer: {fileID: 8300000, guid: 796443a5a652bd444b54237a7badba3e, type: 3}
   volumeAndar: 1
   volumeAtacar: 1
   volumeDano: 1
@@ -187,8 +187,8 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 1
-  MinDistance: 1
-  MaxDistance: 500
+  MinDistance: 5
+  MaxDistance: 20
   Pan2D: 0
   rolloffMode: 0
   BypassEffects: 0
@@ -223,7 +223,7 @@ AudioSource:
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 0
+      value: 1
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -293,7 +293,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4179035465635902}
-  m_LocalEulerAnglesHint: {x: 0, y: -90, z: 0}
+  m_LocalEulerAnglesHint: {x: -0.17577423, y: -90, z: 0}
 --- !u!1 &1790514946995998
 GameObject:
   m_ObjectHideFlags: 0
@@ -325,7 +325,7 @@ Transform:
   m_Children:
   - {fileID: 4394660107652072}
   m_Father: {fileID: 4431334866412094}
-  m_LocalEulerAnglesHint: {x: 1.1477208e-31, y: -2.154809e-25, z: 0.000030517576}
+  m_LocalEulerAnglesHint: {x: 1.2516322e-31, y: -2.3498993e-25, z: 0.000030517576}
 --- !u!1 &1805971325795746
 GameObject:
   m_ObjectHideFlags: 0
@@ -474,7 +474,7 @@ Transform:
   m_Children:
   - {fileID: 4179035465635902}
   m_Father: {fileID: 4627633284843166}
-  m_LocalEulerAnglesHint: {x: 5.8820554e-13, y: -8.845267e-12, z: 5.758686}
+  m_LocalEulerAnglesHint: {x: -4.6785774e-13, y: -8.852835e-12, z: -3.0251484}
 --- !u!1 &1951465148328858
 GameObject:
   m_ObjectHideFlags: 0
@@ -506,7 +506,7 @@ Transform:
   m_Children:
   - {fileID: 4431334866412094}
   m_Father: {fileID: 4162405467240868}
-  m_LocalEulerAnglesHint: {x: 0, y: 90, z: -88.612305}
+  m_LocalEulerAnglesHint: {x: 0, y: 90, z: -95.398506}
 --- !u!1 &928371726911008765
 GameObject:
   m_ObjectHideFlags: 0

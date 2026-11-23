@@ -1,4 +1,4 @@
-﻿using TMPro;
+using TMPro;
 using System.Collections;
 using System;
 using System.Collections.Generic;
@@ -1090,7 +1090,7 @@ public class OrcIA : MonoBehaviour, IDano
         GameObject[] players;
         try
         {
-            players = GameObject.FindGameObjectsWithTag(tagPlayer);
+            players = CacheJogadoresPorFrame.Buscar(tagPlayer);
         }
         catch (UnityException)
         {
@@ -1099,7 +1099,7 @@ public class OrcIA : MonoBehaviour, IDano
 
         for (int i = 0; i < players.Length; i++)
         {
-            if (players[i] != null && EstaNoCampoDeVisao(players[i].transform))
+            if (players[i] != null && players[i].activeInHierarchy && EstaNoCampoDeVisao(players[i].transform))
                 return players[i].transform;
         }
 
@@ -1270,7 +1270,7 @@ public class OrcIA : MonoBehaviour, IDano
         GameObject[] players;
         try
         {
-            players = GameObject.FindGameObjectsWithTag(tagPlayer);
+            players = CacheJogadoresPorFrame.Buscar(tagPlayer);
         }
         catch (UnityException)
         {
@@ -1279,7 +1279,7 @@ public class OrcIA : MonoBehaviour, IDano
 
         for (int i = 0; i < players.Length; i++)
         {
-            if (players[i] != null && EstaDentroDoRaioEAngulo(players[i].transform, out _))
+            if (players[i] != null && players[i].activeInHierarchy && EstaDentroDoRaioEAngulo(players[i].transform, out _))
                 return players[i].transform;
         }
 

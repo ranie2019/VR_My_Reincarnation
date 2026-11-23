@@ -1,0 +1,70 @@
+OTIMIZACAO DE DESEMPENHO - COPIA UNITYMCP
+
+Projeto: D:\UnityMCP\My_Reincarnation
+Backup dos arquivos anteriores: D:\UnityMCP\Backup-Desempenho-20261122-235258
+O projeto principal e a worktree do orquestrador nao receberam estas mudancas.
+
+AUDITORIA DA CENA CARREGADA NO EDITOR
+2644 renderers (2581 ativos), 2 LODGroups, 1174 Rigidbody,
+248 Animator, 362 Canvas e 21 luzes ativas (1 Realtime, 20 Mixed).
+As 21 luzes estao configuradas com sombras, mas isso NAO significa 21 sombras
+sendo calculadas: o URP atual desativa sombras de luzes adicionais.
+Memoria alocada informada pelo Profiler do Editor: aproximadamente 2,64 GiB.
+Nao e a memoria total do computador nem uma medicao do jogo compilado.
+
+IMPLEMENTADO
+1. Goblin, Slime, Cogumelo e Orc compartilham a busca de jogadores por tag
+   durante o mesmo frame. O frame seguinte renova o snapshot. Objetos inativos
+   sao ignorados. Nao alterou deteccao, dano, animacao, patrulha ou cooldown.
+2. Canvas verifica a referencia da camera a cada 0,5 segundo e continua
+   acompanhando sua rotacao em cada frame. Correcao de espelhamento preservada.
+3. Perfil visual automatico na entrada do Play, configurado em
+   Assets/Resources/DesempenhoVR.json. Nao precisa adicionar componentes na cena.
+   - Decoracao MeshRenderer estatica pequena (ate 2 unidades) deixa de ser
+     desenhada depois de 100 unidades, retornando antes de 85 unidades.
+   - Exclui objetos com scripts nos pais, Rigidbody, Animator, Canvas,
+     LODGroup existente, outras layers ou renderizacao ja forcadamente oculta.
+   - Distribui verificacoes por frame. Nao desativa GameObjects nem colisores.
+   - So aplica ocultacao com uma unica camera de jogo ativa na tela.
+   - Nao reduz casas grandes, montanhas, jogadores ou inimigos por essa regra.
+4. Terreno: limite de detalhes de 50, arvores ate 200, erro de pixels minimo 8.
+   Limites menores de distancia previamente configurados sao respeitados.
+   As propriedades originais sao restauradas ao desativar o gerenciador/sair do Play.
+5. URP: mapa da sombra principal de 2048 para 1024 e alcance de 30 para 25.
+   MSAA 4x, resolucao do headset e escala de renderizacao foram preservados.
+6. Revisao automatica dos IDs de prefabs agora usa cache por hash de dependencias
+   durante a sessao do Editor. Prefabs alterados voltam a ser revisados; a ferramenta
+   manual continua revisando todos. Nao alterou o formato nem a geracao dos IDs.
+7. Auditoria disponivel em My Reincarnation > Desempenho > Exportar auditoria visual.
+   Resultado: Temp/DesempenhoVR-auditoria.json. Esta ferramenta apenas le a cena.
+
+VALIDACAO
+Compilacao de Assembly-CSharp e Assembly-CSharp-Editor com o compilador e
+referencias do Unity 6000.3.10f1: passou. Avisos preexistentes de campos nao usados.
+Unity importou as assemblies e executou cinco verificacoes de limites e
+histerese da regra de distancia: passaram.
+Nao foi realizado benchmark A/B, teste de combate nem teste visual no Quest.
+O ganho real de FPS ainda NAO foi medido.
+
+O QUE AINDA NAO FOI FEITO
+Nao foram criadas malhas LOD simplificadas dos monstros. Os LODs existentes
+continuam operando; culling por distancia nao e simplificacao de malha.
+Nao foi feito bake de oclusao ou iluminacao. A cena salva nao tem dados de
+oclusao. Configurar isso exige avaliar os oclusores estaticos da cidade e
+validar visualmente o resultado. A iluminacao futura deve priorizar luzes
+Baked para objetos estaticos e probes para personagens, reservando sombras
+dinamicas para o necessario. A configuracao de luzes ainda nao foi convertida.
+Fisica e animadores continuam ativos para preservar interacao e combate.
+Os 1174 corpos rigidos sao uma prioridade para medir no Profiler; quantidade
+por si so nao comprova custo, pois corpos em repouso podem estar dormindo.
+
+TESTE HUMANO SUGERIDO
+- Entrar no Play e caminhar pela cidade, floresta e grupo de monstros.
+- Conferir que nomes/barras acompanham a camera e nao espelham.
+- Aproximar e afastar de decoracao pequena: nao deve desaparecer perto.
+- Testar teleportes, combate, coleta de itens e troca de menu.
+- Conferir terreno e sombras a aproximadamente 25 metros.
+- Comparar FPS/tempo de frame na mesma posicao, com o mesmo headset/resolucao.
+- Para comparar o perfil visual, mudar ativo para false em DesempenhoVR.json
+  e reiniciar o Play. Isso desliga somente o gerenciador visual; para restaurar
+  sombras e scripts, usar os arquivos anteriores do backup.

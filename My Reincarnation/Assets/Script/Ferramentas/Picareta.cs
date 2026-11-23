@@ -13,7 +13,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 public class Picareta : MonoBehaviour, IDano
 {
     [Serializable]
-    private class ClassePicareta : AtributosManoplas.ConfiguracaoClasse
+    private class ClassePicareta : EquiparManoplas.ConfiguracaoClasse
     {
         [Min(0)] public int ataqueMinimo;
         [Min(0)] public int ataqueMaximo;
@@ -33,7 +33,7 @@ public class Picareta : MonoBehaviour, IDano
         public ClasseManopla classe;
         public int ataque;
         public int durabilidadeMaxima;
-        public List<AtributosManoplas.ValorAtributo> atributos;
+        public List<EquiparManoplas.ValorAtributo> atributos;
     }
 
     [SerializeField] private ClassePicareta[] classes =
@@ -59,7 +59,7 @@ public class Picareta : MonoBehaviour, IDano
         };
         foreach (TipoAtributoManopla atributo in Enum.GetValues(typeof(TipoAtributoManopla)))
             if (AtributoValido(atributo))
-                configuracao.atributos.Add(new AtributosManoplas.FaixaAtributo { atributo = atributo });
+                configuracao.atributos.Add(new EquiparManoplas.FaixaAtributo { atributo = atributo });
         return configuracao;
     }
 
@@ -796,7 +796,7 @@ public class Picareta : MonoBehaviour, IDano
         var tipos = new HashSet<TipoAtributoManopla>();
         var faixas = configuracao?.atributos?.FindAll(faixa => faixa != null &&
             AtributoValido(faixa.atributo) && Espada.FaixaSorteioValida(faixa.minimo, faixa.maximo, 0) &&
-            tipos.Add(faixa.atributo)) ?? new List<AtributosManoplas.FaixaAtributo>();
+            tipos.Add(faixa.atributo)) ?? new List<EquiparManoplas.FaixaAtributo>();
         int minimo = Mathf.Clamp(configuracao?.quantidadeMinima ?? 0, 0, faixas.Count);
         int maximo = Mathf.Clamp(configuracao?.quantidadeMaxima ?? 0, minimo, faixas.Count);
         var classe = configuracao?.classe ?? ClasseManopla.Comum;

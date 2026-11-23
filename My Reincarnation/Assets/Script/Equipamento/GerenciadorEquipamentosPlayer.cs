@@ -78,7 +78,7 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
         switch (posicao)
         {
             case "mao-direita":
-            case "mao-esquerda": sucesso = TentarEquipar(item.GetComponent<EquiparManoplas>()); break;
+            case "mao-esquerda": sucesso = TentarEquiparLuva(item.GetComponent<EquiparManoplas>(), restaurandoSave: true); break;
             case "cabeca": sucesso = TentarEquiparElmo(item.GetComponent<EquiparElmo>(), restaurandoSave: true); break;
             default: sucesso = TentarEquiparPeitoral(item.GetComponent<EquiparPeitoral>(), restaurandoSave: true); break;
         }
@@ -137,7 +137,9 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
             Instancia = null;
     }
 
-    public bool TentarEquipar(EquiparManoplas novaLuva)
+    public bool TentarEquipar(EquiparManoplas novaLuva) => TentarEquiparLuva(novaLuva, restaurandoSave: false);
+
+    private bool TentarEquiparLuva(EquiparManoplas novaLuva, bool restaurandoSave)
     {
         if (novaLuva == null)
             return false;
@@ -166,6 +168,9 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
 
         if (luvaAtual == novaLuva)
             return true;
+
+        if (!restaurandoSave && !novaLuva.AtendeRestricao(GetComponent<StatusPlayer>()))
+            return false;
 
         XRGrabInteractable grabNova = novaLuva.GetComponent<XRGrabInteractable>();
         EstadoItemInventario estadoNovo = grabNova != null
@@ -482,7 +487,7 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
             mao = luva.TransformMaoConfigurada;
 
         if (mao != null)
-            luva.EquiparNaMao(mao);
+            luva.EquiparNaMao(mao, EncontrarRendererConfigurado(luva.LadoMao));
 
         Debug.LogWarning("[GerenciadorEquipamentosPlayer] Inventário sem espaço para guardar a luva antiga.", luva);
         return false;

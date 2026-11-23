@@ -504,7 +504,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 5
+  m_text: 6
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
   m_sharedMaterial: {fileID: 2164040, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
@@ -1049,9 +1049,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8853575363593747632}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 1, z: -0, w: 0.00000058114523}
+  m_LocalRotation: {x: 0, y: 1, z: -0, w: -0.0000001872535}
   m_LocalPosition: {x: -4.81, y: 0, z: -0}
-  m_LocalScale: {x: 0.3, y: 0.3, z: 0.3}
+  m_LocalScale: {x: 0.30000004, y: 0.30000004, z: 0.30000004}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2176964710376630151}
@@ -1122,7 +1122,7 @@ MonoBehaviour:
   vidaMaxima: 6
   nomeMonstro: Cogumelo Venenoso
   textoNomeMonstro: {fileID: 4886839609456944361}
-  nivelMonstro: 5
+  nivelMonstro: 6
   atributosPorNivel: 1
   textoNivel: {fileID: 3610221428110991214}
   vidaAtual: 6
@@ -1176,10 +1176,10 @@ MonoBehaviour:
   reinMaximo: 0.05
   casasDecimaisSorteioRein: 5
   audioSource: {fileID: 410504961875206343}
-  somAndar: {fileID: 0}
-  somAtacar: {fileID: 0}
-  somDano: {fileID: 0}
-  somMorrer: {fileID: 0}
+  somAndar: {fileID: 8300000, guid: 9da28b7e8602dad4a8943c44cb74a618, type: 3}
+  somAtacar: {fileID: 8300000, guid: 22dc16cac1ca9f645994320ae5f1cf7d, type: 3}
+  somDano: {fileID: 8300000, guid: 82c9bd4623880084e80451ed28253999, type: 3}
+  somMorrer: {fileID: 8300000, guid: 796443a5a652bd444b54237a7badba3e, type: 3}
   volumeAndar: 1
   volumeAtacar: 1
   volumeDano: 1
@@ -1208,8 +1208,8 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 1
-  MinDistance: 1
-  MaxDistance: 500
+  MinDistance: 5
+  MaxDistance: 20
   Pan2D: 0
   rolloffMode: 0
   BypassEffects: 0
@@ -1244,7 +1244,7 @@ AudioSource:
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 0
+      value: 1
       inSlope: 0
       outSlope: 0
       tangentMode: 0

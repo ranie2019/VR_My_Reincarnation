@@ -778,7 +778,7 @@ public class Espada : MonoBehaviour, IDano
     }
 
     [Serializable]
-    public class ConfiguracaoClasseEspada : AtributosManoplas.ConfiguracaoClasse
+    public class ConfiguracaoClasseEspada : EquiparManoplas.ConfiguracaoClasse
     {
         [HideInInspector, Min(0), InspectorName("Ataque Mínimo")] public int danoMinimo = 2;
         [HideInInspector, Min(0), InspectorName("Ataque Máximo")] public int danoMaximo = 5;
@@ -801,7 +801,7 @@ public class Espada : MonoBehaviour, IDano
         public TipoAtributoManopla atributoExigido;
         public int requisitoExigido;
         public float vidaMaxima;
-        public List<AtributosManoplas.ValorAtributo> atributos = new List<AtributosManoplas.ValorAtributo>();
+        public List<EquiparManoplas.ValorAtributo> atributos = new List<EquiparManoplas.ValorAtributo>();
     }
 
     [Header("Identidade atual do popup")]
@@ -871,7 +871,7 @@ public class Espada : MonoBehaviour, IDano
                 quantidadeMinima = min[i], quantidadeMaxima = max[i] };
             foreach (TipoAtributoManopla tipo in Enum.GetValues(typeof(TipoAtributoManopla)))
                 if (tipo != TipoAtributoManopla.Critico && tipo != TipoAtributoManopla.Defesa)
-                    c.atributos.Add(new AtributosManoplas.FaixaAtributo { atributo = tipo, minimo = 1, maximo = 5 });
+                    c.atributos.Add(new EquiparManoplas.FaixaAtributo { atributo = tipo, minimo = 1, maximo = 5 });
             configuracoes.Add(c);
         }
         return configuracoes;
@@ -902,7 +902,7 @@ public class Espada : MonoBehaviour, IDano
         { Debug.LogError("[Espada] Ative uma classe com chance maior que zero.", this); return false; }
         var escolhida = Flecha.SortearClassePonderada(ativas.ToArray());
         var novo = new EstadoEspada { gerado = true, classe = escolhida.classe,
-            afinidade = AtributosManoplas.SortearAfinidade(escolhida.classe, () => UnityEngine.Random.value),
+            afinidade = EquiparManoplas.SortearAfinidade(escolhida.classe, () => UnityEngine.Random.value),
             dano = UnityEngine.Random.Range(escolhida.danoMinimo, escolhida.danoMaximo + 1),
             vidaMaxima = UnityEngine.Random.Range(escolhida.vidaMinima, escolhida.vidaMaxima + 1) };
         if (!DefinirRestricaoNova(novo)) return false;
@@ -913,17 +913,17 @@ public class Espada : MonoBehaviour, IDano
         return true;
     }
 
-    internal static List<AtributosManoplas.ValorAtributo> SortearValoresAtributos(
-        List<AtributosManoplas.FaixaAtributo> faixas, int minimo, int maximo)
+    internal static List<EquiparManoplas.ValorAtributo> SortearValoresAtributos(
+        List<EquiparManoplas.FaixaAtributo> faixas, int minimo, int maximo)
     {
-        var valores = new List<AtributosManoplas.ValorAtributo>();
-        var pool = new List<AtributosManoplas.FaixaAtributo>(faixas);
+        var valores = new List<EquiparManoplas.ValorAtributo>();
+        var pool = new List<EquiparManoplas.FaixaAtributo>(faixas);
         int quantidade = UnityEngine.Random.Range(minimo, maximo + 1);
         for (int i = 0; i < quantidade; i++)
         {
             int index = UnityEngine.Random.Range(0, pool.Count);
             var faixa = pool[index]; pool.RemoveAt(index);
-            valores.Add(new AtributosManoplas.ValorAtributo { atributo = faixa.atributo,
+            valores.Add(new EquiparManoplas.ValorAtributo { atributo = faixa.atributo,
                 valor = UnityEngine.Random.Range(faixa.minimo, faixa.maximo + 1) });
         }
         return valores;

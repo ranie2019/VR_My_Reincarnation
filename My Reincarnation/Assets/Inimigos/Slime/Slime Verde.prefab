@@ -160,61 +160,61 @@ MonoBehaviour:
   pontoOlhos: {fileID: 9206863076228226764}
   prefabsSpawnNormal:
   - prefab: {fileID: 6804290456149850859, guid: 954e56c8a1d07c54a996b8b7ad496d2b, type: 3}
-    chance: 0.83340377
+    chance: 9.934132
     quantidadeMinima: 1
     quantidadeMaxima: 1
     offsetSpawn: {x: 1, y: 1, z: 0}
   - prefab: {fileID: 5433472636282835181, guid: fd8cb5efb5b77e24d8bf58f693f5ea6b, type: 3}
-    chance: 8.08197
+    chance: 6.3
     quantidadeMinima: 1
     quantidadeMaxima: 1
     offsetSpawn: {x: 1, y: 1, z: 0}
-  - prefab: {fileID: 0}
-    chance: 5.1404214
+  - prefab: {fileID: 3947225952642366381, guid: 3edd5014e6a3fc54c8a31dee96544be5, type: 3}
+    chance: 3.9594667
     quantidadeMinima: 1
     quantidadeMaxima: 1
     offsetSpawn: {x: 1, y: 1, z: 0}
-  - prefab: {fileID: 0}
-    chance: 5.339866
+  - prefab: {fileID: 4925707991900368528, guid: c6a7d14c987e4fa4d8c97fae45ded87a, type: 3}
+    chance: 3.208288
     quantidadeMinima: 1
     quantidadeMaxima: 1
     offsetSpawn: {x: 1, y: 1, z: 0}
-  - prefab: {fileID: 0}
-    chance: 6.99426
+  - prefab: {fileID: 6055803784930739945, guid: 4eaef6441dd53444b80e9974868406a8, type: 3}
+    chance: 5.1464005
     quantidadeMinima: 1
     quantidadeMaxima: 1
     offsetSpawn: {x: 1, y: 1, z: 0}
-  - prefab: {fileID: 0}
-    chance: 5.379176
+  - prefab: {fileID: 8988177790854952263, guid: 5bf039a751b670c408307ecc4ff94e99, type: 3}
+    chance: 4.0939407
     quantidadeMinima: 1
     quantidadeMaxima: 1
     offsetSpawn: {x: 1, y: 1, z: 0}
-  - prefab: {fileID: 0}
-    chance: 5.106418
+  - prefab: {fileID: 8483617478726453246, guid: 8ca802e45b95c4d4da90b48724e8b661, type: 3}
+    chance: 5.604559
     quantidadeMinima: 1
     quantidadeMaxima: 1
     offsetSpawn: {x: 1, y: 1, z: 0}
-  - prefab: {fileID: 0}
-    chance: 6.691243
+  - prefab: {fileID: 6206545602268320895, guid: 34df703a1b71a3046ae065ae6a13fa46, type: 3}
+    chance: 6.4410715
     quantidadeMinima: 1
     quantidadeMaxima: 1
     offsetSpawn: {x: 1, y: 1, z: 0}
-  - prefab: {fileID: 0}
-    chance: 6.3332777
+  - prefab: {fileID: 3174021519282902977, guid: 68854c4ad3c886748933b09514a2b1d3, type: 3}
+    chance: 6.042147
     quantidadeMinima: 1
     quantidadeMaxima: 1
     offsetSpawn: {x: 1, y: 1, z: 0}
   - prefab: {fileID: 6867883540679206293, guid: 8452dfc46550f3246ac52d93c590f6b3, type: 3}
-    chance: 6.3332777
+    chance: 7.620149
     quantidadeMinima: 1
     quantidadeMaxima: 1
     offsetSpawn: {x: 1, y: 1, z: 0}
   - prefab: {fileID: 299104432121230754, guid: 96711372ac71aa94d8ef04b40e9445f9, type: 3}
-    chance: 10.5
+    chance: 10.489019
     quantidadeMinima: 1
     quantidadeMaxima: 1
     offsetSpawn: {x: 1, y: 1, z: 0}
-  chanceNada: 33.266685
+  chanceNada: 31.160826
   prefabsSpawnMissao: []
   chanceNadaMissao: -1
   darReinAoMorrer: 1
@@ -252,7 +252,7 @@ MonoBehaviour:
     clipMorte: {fileID: 0}
     margemTransicaoMorte: 0.25
   rb: {fileID: 8900474738893511074}
-  usarNavMeshAgent: 0
+  usarNavMeshAgent: 1
 --- !u!82 &384598592461434145
 AudioSource:
   m_ObjectHideFlags: 0
@@ -274,8 +274,8 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 1
-  MinDistance: 1
-  MaxDistance: 10
+  MinDistance: 5
+  MaxDistance: 20
   Pan2D: 0
   rolloffMode: 0
   BypassEffects: 0

@@ -43,6 +43,7 @@ public class Reparar : MonoBehaviour
         "Picareta",
         "Arco",
         "Escudo",
+        "EquiparManoplas",
         "AtributosManoplas",
         "EquiparPeitoral",
         "EquiparElmo"

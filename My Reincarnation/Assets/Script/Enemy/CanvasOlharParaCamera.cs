@@ -51,6 +51,9 @@ public class CanvasOlharParaCamera : MonoBehaviour
     // escolhida no inicio, quando a camera do XR ainda nao estava pronta.
     private void AtualizarCameraAlvo()
     {
+        if (Time.unscaledTime < proximaBusca)
+            return;
+        proximaBusca = Time.unscaledTime + 0.5f;
         Camera principal = Camera.main;
         if (principal != null && principal.isActiveAndEnabled)
         {
@@ -61,10 +64,6 @@ public class CanvasOlharParaCamera : MonoBehaviour
         if (cameraAlvo != null && cameraAlvo.isActiveAndEnabled)
             return;
 
-        if (Time.unscaledTime < proximaBusca)
-            return;
-
-        proximaBusca = Time.unscaledTime + 0.5f;
         BuscarCameraLocal();
     }
 

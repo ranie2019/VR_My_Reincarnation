@@ -378,11 +378,20 @@ public class InventarioSaveAdapter : MonoBehaviour, IInventarioSalvavel
                         var atual = persistente.CriarSaveData(data.slot, 1, false);
                         bool mesmoTipo = atual.itemId == esperado.itemId ||
                             persistente.CorrespondeAIdDeTipoAnterior(esperado.itemId);
-                        if (atual.instanciaId != esperado.instanciaId || !mesmoTipo ||
-                            (!ItemPersistente.EhMigracaoDurabilidadeManopla(persistente.gameObject, esperado) && atual.durabilidade != esperado.durabilidade) || atual.dadosExtrasJson != esperado.dadosExtrasJson ||
-                            (esperado.possuiDurabilidadeMaxima &&
-                             (!atual.possuiDurabilidadeMaxima || atual.durabilidadeMaxima != esperado.durabilidadeMaxima)))
-                            throw new System.InvalidOperationException("Estado ou ordem individual nao restaurado: " + esperado.instanciaId);
+                        bool divergeInstancia = atual.instanciaId != esperado.instanciaId;
+                        bool divergeTipo = !mesmoTipo;
+                        bool divergeDurabilidade = !ItemPersistente.EhMigracaoDurabilidadeManopla(persistente.gameObject, esperado) && atual.durabilidade != esperado.durabilidade;
+                        bool divergeExtras = atual.dadosExtrasJson != esperado.dadosExtrasJson;
+                        bool divergeDurabilidadeMaxima = esperado.possuiDurabilidadeMaxima &&
+                            (!atual.possuiDurabilidadeMaxima || atual.durabilidadeMaxima != esperado.durabilidadeMaxima);
+                        if (divergeInstancia || divergeTipo || divergeDurabilidade || divergeExtras || divergeDurabilidadeMaxima)
+                            throw new System.InvalidOperationException("Estado ou ordem individual nao restaurado: " + esperado.instanciaId +
+                                " [DIAGNOSTICO slot=" + data.slot + " item=" + esperado.itemId + " objeto=" + persistente.name +
+                                " | instancia=" + divergeInstancia + " (salvo=" + esperado.instanciaId + ", atual=" + atual.instanciaId + ")" +
+                                " | tipo=" + divergeTipo + " (salvo=" + esperado.itemId + ", atual=" + atual.itemId + ")" +
+                                " | durabilidade=" + divergeDurabilidade + " (salvo=" + esperado.durabilidade + ", atual=" + atual.durabilidade + ")" +
+                                " | durabilidadeMax=" + divergeDurabilidadeMaxima + " (salvo=" + esperado.durabilidadeMaxima + ", atual=" + atual.durabilidadeMaxima + ")" +
+                                " | extras=" + divergeExtras + " (salvo=" + ResumirDiagnostico(esperado.dadosExtrasJson) + ", atual=" + ResumirDiagnostico(atual.dadosExtrasJson) + ")]");
                     }
                 }
             }
@@ -411,6 +420,12 @@ public class InventarioSaveAdapter : MonoBehaviour, IInventarioSalvavel
             return false;
         }
         finally { destruicoesPendentesCarga = null; }
+    }
+
+    private static string ResumirDiagnostico(string texto)
+    {
+        if (string.IsNullOrEmpty(texto)) return "(vazio)";
+        return texto.Length <= 300 ? texto : texto.Substring(0, 300) + "...(" + texto.Length + " chars)";
     }
 
     private void FinalizarRestauracaoDosSlots()

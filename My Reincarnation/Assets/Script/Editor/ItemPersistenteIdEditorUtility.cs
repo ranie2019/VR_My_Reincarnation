@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -138,8 +138,21 @@ public static class ItemPersistenteIdEditorUtility
             for (int i = 0; i < guids.Length; i++)
             {
                 string caminho = AssetDatabase.GUIDToAssetPath(guids[i]);
-                if (DeveIgnorarPrefabNaSincronizacao(caminho) || !PrefabContemItemPersistente(caminho))
+                if (DeveIgnorarPrefabNaSincronizacao(caminho))
                     continue;
+
+                // Cache apenas da revisao automatica, valido nesta sessao do Editor.
+                // Mudancas no prefab OU em suas dependencias invalidam a entrada.
+                // A ferramenta manual continua forcando a revisao completa.
+                string chaveRevisao = "MyReincarnation.PrefabSync." + guids[i];
+                string hashRevisao = AssetDatabase.GetAssetDependencyHash(caminho).ToString();
+                if (!salvarAssets && SessionState.GetString(chaveRevisao, string.Empty) == hashRevisao)
+                    continue;
+                if (!PrefabContemItemPersistente(caminho))
+                {
+                    SessionState.SetString(chaveRevisao, hashRevisao);
+                    continue;
+                }
 
                 string tipoIdAutomatico = AssetDatabase.AssetPathToGUID(caminho);
                 GameObject raiz = PrefabUtility.LoadPrefabContents(caminho);
@@ -180,6 +193,10 @@ public static class ItemPersistenteIdEditorUtility
                 {
                     PrefabUtility.UnloadPrefabContents(raiz);
                 }
+                // Executado somente se a revisao terminou sem excecao.
+                // Mantem o hash de entrada: se a sincronizacao modificar o asset,
+                // a proxima importacao o revisara com o novo hash.
+                SessionState.SetString(chaveRevisao, hashRevisao);
             }
         }
         finally

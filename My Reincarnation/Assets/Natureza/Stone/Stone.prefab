@@ -249,6 +249,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemInventarioDados
   nomeItem: Stone
   prefabParaStack: {fileID: 516005418796054389}
+  tipoNoInventario: 1
   ehFlecha: 0
   idTipoFlecha: 
   prefabFlechaParaDisparo: {fileID: 0}
@@ -267,6 +268,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ItemPersistente
   tipoItemId: 751682349ef7b8546aff2c104411f6b3
+  idsDeTipoAnteriores: []
   itemId: Stone
   nomeItem: Stone
   prefabReferencia: {fileID: 516005418796054389}
@@ -275,9 +277,10 @@ MonoBehaviour:
   destruirOriginalAoCarregarSeEstiverNoInventario: 1
   estaNoInventario: 0
   salvarQuandoSoltoNaCena: 1
-  instanciaId:
+  instanciaId: 
   durabilidadeAtual: 0
   dadosExtrasJson: 
+  origemCenaId: 
 --- !u!114 &739477640651165714
 MonoBehaviour:
   m_ObjectHideFlags: 0

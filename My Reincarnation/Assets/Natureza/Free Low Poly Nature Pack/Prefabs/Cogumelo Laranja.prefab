@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 6191165878217188514}
   - component: {fileID: 8218937213446475880}
   - component: {fileID: 876256133356551371}
-  - component: {fileID: 3054781122104305953}
+  - component: {fileID: 5635303239974038191}
   - component: {fileID: 6125744225796913388}
   - component: {fileID: 2649841677332261459}
   - component: {fileID: 6977235591613634967}
@@ -124,7 +124,7 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
---- !u!64 &3054781122104305953
+--- !u!64 &5635303239974038191
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -306,6 +306,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemInventarioDados
   nomeItem: Mushroom_Orange
   prefabParaStack: {fileID: 7570405467501425085}
+  tipoNoInventario: 1
   ehFlecha: 0
   idTipoFlecha: 
   prefabFlechaParaDisparo: {fileID: 0}
@@ -324,6 +325,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ItemPersistente
   tipoItemId: 0ab22827d0f3f0b40a97e9430d684283
+  idsDeTipoAnteriores: []
   itemId: Mushroom Orange
   nomeItem: Mushroom Orange
   prefabReferencia: {fileID: 7570405467501425085}

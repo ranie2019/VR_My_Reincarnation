@@ -276,7 +276,7 @@ public class CriarItem : MonoBehaviour
                 var espada = criado.GetComponent<Espada>();
                 if (espada != null && !espada.GarantirGeracao())
                     throw new InvalidOperationException("Configuracao de atributos da arma invalida.");
-                var atributos = criado.GetComponent<AtributosManoplas>();
+                var atributos = criado.GetComponent<EquiparManoplas>();
                 if (atributos != null && !atributos.GarantirGeracao())
                     throw new InvalidOperationException("Configuracao de atributos invalida no item criado.");
                 var peitoral = criado.GetComponent<EquiparPeitoral>();

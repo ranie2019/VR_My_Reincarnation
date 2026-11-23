@@ -1,4 +1,4 @@
-﻿%YAML 1.1
+%YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
 --- !u!1 &17462133713667474
 GameObject:
@@ -1416,10 +1416,10 @@ MonoBehaviour:
   casasDecimaisSorteioRein: 5
   animator: {fileID: 7233715860088188296}
   audioSource: {fileID: 1226308711079802237}
-  somAndar: {fileID: 0}
-  somAtacar: {fileID: 0}
-  somDano: {fileID: 0}
-  somMorrer: {fileID: 0}
+  somAndar: {fileID: 8300000, guid: 9da28b7e8602dad4a8943c44cb74a618, type: 3}
+  somAtacar: {fileID: 8300000, guid: 22dc16cac1ca9f645994320ae5f1cf7d, type: 3}
+  somDano: {fileID: 8300000, guid: 82c9bd4623880084e80451ed28253999, type: 3}
+  somMorrer: {fileID: 8300000, guid: 796443a5a652bd444b54237a7badba3e, type: 3}
   volumeAndar: 1
   volumeAtacar: 1
   volumeDano: 1
@@ -1449,7 +1449,7 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 1
-  MinDistance: 1
+  MinDistance: 5
   MaxDistance: 20
   Pan2D: 0
   rolloffMode: 0

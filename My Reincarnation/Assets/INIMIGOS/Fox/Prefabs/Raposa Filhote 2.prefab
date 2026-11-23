@@ -2415,9 +2415,6 @@ MonoBehaviour:
     m_Bits: 4294967295
   distanciaInvestida: 0.8
   alturaInvestida: 0.1
-  duracaoInvestida: 0.35
-  atrasoInvestida: 0.25
-  duracaoAnimacaoAtaque: 1.2
   cooldownAtaque: 1.2
   raioVerificacaoColisaoInvestida: 0.3
   layersBloqueioInvestida:
@@ -2435,10 +2432,10 @@ MonoBehaviour:
   casasDecimaisSorteioRein: 5
   animator: {fileID: 6731059077256084724}
   audioSource: {fileID: 2905394783780958598}
-  somAndar: {fileID: 0}
-  somAtacar: {fileID: 0}
-  somDano: {fileID: 0}
-  somMorrer: {fileID: 0}
+  somAndar: {fileID: 8300000, guid: 9da28b7e8602dad4a8943c44cb74a618, type: 3}
+  somAtacar: {fileID: 8300000, guid: 22dc16cac1ca9f645994320ae5f1cf7d, type: 3}
+  somDano: {fileID: 8300000, guid: 82c9bd4623880084e80451ed28253999, type: 3}
+  somMorrer: {fileID: 8300000, guid: 796443a5a652bd444b54237a7badba3e, type: 3}
   volumeAndar: 1
   volumeAtacar: 1
   volumeDano: 1
@@ -2447,8 +2444,6 @@ MonoBehaviour:
   desenharGizmosSempre: 1
   alturaOlhos: 0.35
   pontoOlhos: {fileID: 6321585396264991682}
-  chanceAtaqueCauda: 30
-  chanceSentar: 35
 --- !u!82 &2905394783780958598
 AudioSource:
   m_ObjectHideFlags: 0
@@ -2470,8 +2465,8 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 1
-  MinDistance: 1
-  MaxDistance: 500
+  MinDistance: 5
+  MaxDistance: 20
   Pan2D: 0
   rolloffMode: 0
   BypassEffects: 0
@@ -2506,7 +2501,7 @@ AudioSource:
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 0
+      value: 1
       inSlope: 0
       outSlope: 0
       tangentMode: 0

@@ -521,7 +521,9 @@ public class GerenciadorMissoes : MonoBehaviour
         if (missao.quantidadeAtualObjetivo >= missao.quantidadeAlvo)
             MarcarProntaParaEntregar(missao);
 
-        SalvarEstadoAtual();
+        // Contagem de coleta e recalculada do inventario; so grava o save quando a missao muda de estado.
+        if (missao.estado == EstadoMissao.ProntaParaEntregar)
+            SalvarEstadoAtual();
     }
 
     private void ConferirInventarioEAtualizarSeMudou(MissaoDados missao)
@@ -544,7 +546,9 @@ public class GerenciadorMissoes : MonoBehaviour
         if (missao.quantidadeAtualObjetivo >= missao.quantidadeAlvo)
             MarcarProntaParaEntregar(missao);
 
-        SalvarEstadoAtual();
+        // Contagem de coleta e recalculada do inventario; so grava o save quando a missao muda de estado.
+        if (missao.estado == EstadoMissao.ProntaParaEntregar)
+            SalvarEstadoAtual();
     }
 
     private InventarioVR ObterInventarioJogador()

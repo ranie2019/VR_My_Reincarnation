@@ -25,7 +25,7 @@ public class Flecha : MonoBehaviour, IDano
     [SerializeField] private Transform pontaDirecao;
 
     [Serializable]
-    private class ClasseFlecha : AtributosManoplas.ConfiguracaoClasse
+    private class ClasseFlecha : EquiparManoplas.ConfiguracaoClasse
     {
         [Min(1)] public int usosMinimos = 1;
         [Min(1)] public int usosMaximos = 1;
@@ -91,7 +91,7 @@ public class Flecha : MonoBehaviour, IDano
         public int maximo, restantes;
         public bool possuiSorteio;
         public float ataque;
-        public List<AtributosManoplas.ValorAtributo> atributos;
+        public List<EquiparManoplas.ValorAtributo> atributos;
     }
 
     private EstadoUsos usos;
@@ -366,7 +366,7 @@ public class Flecha : MonoBehaviour, IDano
 
         usos.ataque = legado || !faixasAtaqueConfiguradas || configuracao == null
             ? dano : SortearInteiro(configuracao.ataqueMinimo, configuracao.ataqueMaximo, 0);
-        usos.atributos = new List<AtributosManoplas.ValorAtributo>();
+        usos.atributos = new List<EquiparManoplas.ValorAtributo>();
         if (configuracao?.atributos != null)
         {
             var tipos = new HashSet<TipoAtributoManopla>();
@@ -386,7 +386,7 @@ public class Flecha : MonoBehaviour, IDano
 
     private ClasseFlecha SortearClasse() => SortearClassePonderada(classes);
 
-    internal static T SortearClassePonderada<T>(T[] classes) where T : AtributosManoplas.ConfiguracaoClasse
+    internal static T SortearClassePonderada<T>(T[] classes) where T : EquiparManoplas.ConfiguracaoClasse
     {
         if (classes == null) return null;
         float total = 0f;
@@ -722,10 +722,10 @@ public class Flecha : MonoBehaviour, IDano
                 config.textoAtaque = textoAtaque;
                 config.quantidadeMinima = Mathf.Min((int)config.classe, 4);
                 config.quantidadeMaxima = config.quantidadeMinima + 1;
-                config.atributos = new List<AtributosManoplas.FaixaAtributo>();
+                config.atributos = new List<EquiparManoplas.FaixaAtributo>();
                 foreach (TipoAtributoManopla atributo in Enum.GetValues(typeof(TipoAtributoManopla)))
                     if (atributo != TipoAtributoManopla.Critico && atributo != TipoAtributoManopla.Defesa)
-                        config.atributos.Add(new AtributosManoplas.FaixaAtributo { atributo = atributo });
+                        config.atributos.Add(new EquiparManoplas.FaixaAtributo { atributo = atributo });
             }
             faixasAtaqueConfiguradas = true;
         }

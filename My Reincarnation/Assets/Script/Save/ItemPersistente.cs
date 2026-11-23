@@ -419,10 +419,29 @@ public class ItemPersistente : MonoBehaviour
         catch (Exception) { return null; }
     }
 
+    // Flecha que pertence a ESTE item. Ignora flechas de itens aninhados (ex.: flechas dentro de um arco).
+    private Flecha ObterFlechaDoProprioItem()
+    {
+        if (GetComponent<Arco>() != null)
+            return null;
+
+        Flecha[] flechas = GetComponentsInChildren<Flecha>(true);
+        for (int i = 0; i < flechas.Length; i++)
+        {
+            Flecha candidata = flechas[i];
+            if (candidata != null && candidata.GetComponentInParent<ItemPersistente>(true) == this)
+                return candidata;
+        }
+
+        return null;
+    }
+
     private string CapturarExtrasManoplas()
     {
-        var flecha = GetComponentInChildren<Flecha>(true);
+        var flecha = ObterFlechaDoProprioItem();
         if (flecha != null) return flecha.CapturarUsosJson() ?? dadosExtrasJson;
+        // Arcos nao possuem estado extra proprio: as flechas guardadas/encaixadas nele sao itens a parte.
+        if (GetComponent<Arco>() != null) return dadosExtrasJson;
 
         var machado = GetComponent<Machado>();
         if (machado != null) return machado.CapturarSorteioJson(dadosExtrasJson);
@@ -432,7 +451,7 @@ public class ItemPersistente : MonoBehaviour
         if (escudo != null) return escudo.CapturarSorteioJson(dadosExtrasJson);
 
         var espada = GetComponent<Espada>();
-        if (espada != null && GetComponent<AtributosManoplas>() == null &&
+        if (espada != null && GetComponent<EquiparManoplas>() == null &&
             GetComponent<EquiparPeitoral>() == null && GetComponent<EquiparElmo>() == null)
         {
             if (!espada.Gerado) return dadosExtrasJson;
@@ -459,7 +478,7 @@ public class ItemPersistente : MonoBehaviour
             extras.peitoral = peitoral.ExportarEstadoJson();
             return JsonUtility.ToJson(extras);
         }
-        AtributosManoplas atributos = GetComponent<AtributosManoplas>();
+        EquiparManoplas atributos = GetComponent<EquiparManoplas>();
         if (atributos == null || !atributos.Gerado) return dadosExtrasJson;
         ExtrasManoplas envelope = LerExtrasManoplas();
         if (envelope == null)
@@ -537,19 +556,28 @@ public class ItemPersistente : MonoBehaviour
         }
         ExtrasManoplas extras = LerExtrasManoplas(dadosExtrasJson);
         if (extras == null) return;
-        if (prefab == null || prefab.GetComponent<AtributosManoplas>() == null || string.IsNullOrWhiteSpace(extras.manoplas))
+        if (prefab == null || prefab.GetComponent<EquiparManoplas>() == null || string.IsNullOrWhiteSpace(extras.manoplas))
             throw new System.IO.InvalidDataException("Dados de manopla sem componente ou estado correspondente.");
-        AtributosManoplas.LerEValidarEstadoJson(extras.manoplas);
+        EquiparManoplas.LerEValidarEstadoJson(extras.manoplas);
     }
 
     private float maximaEspadaLegadaParaCarga;
 
     private void RestaurarExtrasManoplas()
     {
-        var flecha = GetComponentInChildren<Flecha>(true);
+        var flecha = ObterFlechaDoProprioItem();
         if (flecha != null)
         {
             flecha.RestaurarUsos(Flecha.LerUsosJson(dadosExtrasJson), dadosExtrasJson);
+            return;
+        }
+
+        // Arcos nao possuem estado extra proprio. Extras de outro tipo gravados num arco (saves antigos) sao
+        // mantidos como estao e ignorados, em vez de bloquear o carregamento do inventario.
+        if (GetComponent<Arco>() != null)
+        {
+            if (!string.IsNullOrWhiteSpace(dadosExtrasJson) && LerExtrasEspada(dadosExtrasJson) != null)
+                Debug.LogWarning("[ItemPersistente] Arco '" + name + "' tinha extras de espada no save; ignorados.");
             return;
         }
 
@@ -606,7 +634,7 @@ public class ItemPersistente : MonoBehaviour
         }
         peitoral?.PrepararMigracaoSaveLegado();
         ExtrasManoplas extras = LerExtrasManoplas();
-        AtributosManoplas atributos = GetComponent<AtributosManoplas>();
+        EquiparManoplas atributos = GetComponent<EquiparManoplas>();
         if (extras == null)
         {
             atributos?.PrepararMigracaoSaveLegado();
@@ -637,8 +665,8 @@ public class ItemPersistente : MonoBehaviour
             durabilidade = LerDurabilidade(),
             dadosExtrasJson = CapturarExtrasManoplas(),
             respawnItemDesarmado = RespawnItemEstaDesarmado(),
-            possuiDurabilidadeManopla = GetComponent<AtributosManoplas>() != null,
-            durabilidadeMaximaManopla = GetComponent<AtributosManoplas>() != null ? GetComponent<AtributosManoplas>().VidaMaxima : 0f,
+            possuiDurabilidadeManopla = GetComponent<EquiparManoplas>() != null,
+            durabilidadeMaximaManopla = GetComponent<EquiparManoplas>() != null ? GetComponent<EquiparManoplas>().VidaMaxima : 0f,
             possuiDurabilidadePeitoral = GetComponent<EquiparPeitoral>() != null,
             durabilidadeMaximaPeitoral = GetComponent<EquiparPeitoral>() != null ? GetComponent<EquiparPeitoral>().VidaMaxima : 0f,
             possuiDurabilidadeElmo = GetComponent<EquiparElmo>() != null,
@@ -658,7 +686,7 @@ public class ItemPersistente : MonoBehaviour
         bool originalDeCena = !string.IsNullOrEmpty(origemCenaId);
         GetComponent<Cocumelo>()?.RestaurarEstadoRespawn(estado, originalDeCena);
         if (estado.possuiDurabilidadeManopla)
-            TentarEscreverNumero(GetComponent<AtributosManoplas>(), "vidaMaxima", estado.durabilidadeMaximaManopla);
+            TentarEscreverNumero(GetComponent<EquiparManoplas>(), "vidaMaxima", estado.durabilidadeMaximaManopla);
         if (estado.possuiDurabilidadePeitoral)
             TentarEscreverNumero(GetComponent<EquiparPeitoral>(), "vidaMaxima", estado.durabilidadeMaximaPeitoral);
         if (estado.possuiDurabilidadeElmo)
@@ -813,7 +841,7 @@ public class ItemPersistente : MonoBehaviour
     public static bool EhMigracaoDurabilidadeManopla(GameObject prefab, InventorySaveData data)
     {
         return data.durabilidade == -1f && !data.possuiDurabilidadeMaxima &&
-            (ObterComponenteDuravel(prefab) is AtributosManoplas || ObterComponenteDuravel(prefab) is EquiparPeitoral || ObterComponenteDuravel(prefab) is EquiparElmo);
+            (ObterComponenteDuravel(prefab) is EquiparManoplas || ObterComponenteDuravel(prefab) is EquiparPeitoral || ObterComponenteDuravel(prefab) is EquiparElmo);
     }
 
     // Compatibilidade com arcos antigos: vida atual veio do Arco, maxima do popup legado.
@@ -861,7 +889,7 @@ public class ItemPersistente : MonoBehaviour
              estado.durabilidade < 0f || estado.durabilidade > estado.durabilidadeMaximaPeitoral))
             throw new System.IO.InvalidDataException("Durabilidade de peitoral de cena invalida.");
         if (!estado.possuiDurabilidadeManopla) return;
-        if (prefab == null || prefab.GetComponent<AtributosManoplas>() == null ||
+        if (prefab == null || prefab.GetComponent<EquiparManoplas>() == null ||
             float.IsNaN(estado.durabilidadeMaximaManopla) || float.IsInfinity(estado.durabilidadeMaximaManopla) ||
             estado.durabilidadeMaximaManopla <= 0f || float.IsNaN(estado.durabilidade) || float.IsInfinity(estado.durabilidade) ||
             estado.durabilidade < 0f || estado.durabilidade > estado.durabilidadeMaximaManopla)
@@ -982,7 +1010,7 @@ public class ItemPersistente : MonoBehaviour
     {
         return objeto.GetComponent("Equipamento") ?? (Component)objeto.GetComponent<Espada>() ??
                objeto.GetComponent("Machado") ?? objeto.GetComponent("Picareta") ??
-               objeto.GetComponent("Arco") ?? objeto.GetComponent("Escudo") ?? objeto.GetComponent<AtributosManoplas>() ?? (Component)objeto.GetComponent<EquiparPeitoral>() ?? objeto.GetComponent<EquiparElmo>();
+               objeto.GetComponent("Arco") ?? objeto.GetComponent("Escudo") ?? objeto.GetComponent<EquiparManoplas>() ?? (Component)objeto.GetComponent<EquiparPeitoral>() ?? objeto.GetComponent<EquiparElmo>();
     }
 
     private bool TentarLerNumero(Component componente, string nome, out float valor)
