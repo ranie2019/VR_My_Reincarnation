@@ -5,6 +5,7 @@ public class PlayerSaveData
 {
     public string sceneName;
     public bool playerTransformSalvo;
+    public bool poseSalvaNoXR;
     public float posX;
     public float posY;
     public float posZ;

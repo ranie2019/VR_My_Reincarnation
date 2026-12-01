@@ -657,19 +657,7 @@ public class EquiparElmo : MonoBehaviour
 
     private void AplicarEscalaMundoComoLocal(Vector3 escalaMundo)
     {
-        Vector3 escalaPai = transform.parent != null ? transform.parent.lossyScale : Vector3.one;
-        transform.localScale = new Vector3(
-            DividirSeguro(escalaMundo.x, escalaPai.x),
-            DividirSeguro(escalaMundo.y, escalaPai.y),
-            DividirSeguro(escalaMundo.z, escalaPai.z));
-    }
-
-    private static float DividirSeguro(float valor, float divisor)
-    {
-        if (Mathf.Approximately(divisor, 0f) || float.IsNaN(divisor) || float.IsInfinity(divisor))
-            return valor;
-        float resultado = valor / divisor;
-        return float.IsNaN(resultado) || float.IsInfinity(resultado) ? valor : resultado;
+        EscalaVisualEquipamento.AplicarNoMundo(transform, escalaMundo);
     }
 
     [Serializable]

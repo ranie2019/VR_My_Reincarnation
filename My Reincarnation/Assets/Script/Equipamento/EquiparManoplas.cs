@@ -137,6 +137,8 @@ public class EquiparManoplas : MonoBehaviour
     // ---------- BLOCO: POPUP (posicao e tempo) ----------
     [Header("Popup")]
     [SerializeField] private GameObject popupInfo;
+    private Vector3? escalaVisualPopup;
+    private Vector3 escalaLocalPopup;
     [SerializeField] private float tempoParaFecharPopup = 10f;
 
     [Tooltip("Camera usada como referência para posicionar o popup.")]
@@ -249,6 +251,11 @@ public class EquiparManoplas : MonoBehaviour
     {
         interactable = GetComponent<XRBaseInteractable>();
         BuscarPopup();
+        if (popupInfo != null)
+        {
+            escalaVisualPopup = popupInfo.transform.lossyScale;
+            escalaLocalPopup = popupInfo.transform.localScale;
+        }
 
         if (cameraJogador == null)
             cameraJogador = Camera.main;
@@ -740,37 +747,7 @@ public class EquiparManoplas : MonoBehaviour
 
     private void AplicarEscalaMundoComoLocal(Vector3 escalaMundo)
     {
-        Vector3 escalaDoPai = transform.parent != null
-            ? transform.parent.lossyScale
-            : Vector3.one;
-
-        Vector3 novaEscalaLocal = new Vector3(
-            DividirSeguro(escalaMundo.x, escalaDoPai.x),
-            DividirSeguro(escalaMundo.y, escalaDoPai.y),
-            DividirSeguro(escalaMundo.z, escalaDoPai.z)
-        );
-
-        if (novaEscalaLocal != transform.localScale)
-            transform.localScale = novaEscalaLocal;
-    }
-
-    private static float DividirSeguro(float valor, float divisor)
-    {
-        if (
-            Mathf.Approximately(divisor, 0f) ||
-            float.IsNaN(divisor) ||
-            float.IsInfinity(divisor)
-        )
-        {
-            return valor;
-        }
-
-        float resultado = valor / divisor;
-
-        if (float.IsNaN(resultado) || float.IsInfinity(resultado))
-            return valor;
-
-        return resultado;
+        EscalaVisualEquipamento.AplicarNoMundo(transform, escalaMundo);
     }
 
     #endregion
@@ -872,7 +849,7 @@ public class EquiparManoplas : MonoBehaviour
             return;
 
         LayoutPopupsEquipamentos.Atualizar(popupInfo, cameraJogador,
-            posicaoPopupNaCamera, rotacaoPopupNaCamera, espacamentoHorizontalPopups);
+            posicaoPopupNaCamera, rotacaoPopupNaCamera, espacamentoHorizontalPopups, escalaVisualPopup);
     }
 
     private void OnHoverExited(HoverExitEventArgs args)
@@ -929,6 +906,8 @@ public class EquiparManoplas : MonoBehaviour
     private void RemoverPopupVisivel()
     {
         LayoutPopupsEquipamentos.Remover(popupInfo);
+        if (popupInfo != null && escalaVisualPopup.HasValue)
+            popupInfo.transform.localScale = escalaLocalPopup;
     }
 
     #endregion
@@ -1317,6 +1296,32 @@ public class EquiparManoplas : MonoBehaviour
 }
 
 // Compartilhado por todos os tipos de equipamento; nao depende de componente na cena.
+internal static class EscalaVisualEquipamento
+{
+    public static void AplicarNoMundo(Transform alvo, Vector3 escalaMundo)
+    {
+        Transform pai = alvo.parent;
+        Quaternion rotacao = alvo.localRotation;
+        Vector3 atual = alvo.localScale;
+        // Cada eixo do item pode apontar para um eixo diferente do osso.
+        Vector3 nova = new Vector3(
+            ConverterEixo(escalaMundo.x, pai, rotacao * Vector3.right, atual.x),
+            ConverterEixo(escalaMundo.y, pai, rotacao * Vector3.up, atual.y),
+            ConverterEixo(escalaMundo.z, pai, rotacao * Vector3.forward, atual.z));
+        if (nova != atual)
+            alvo.localScale = nova;
+    }
+
+    private static float ConverterEixo(float tamanho, Transform pai, Vector3 direcao, float atual)
+    {
+        float fator = pai != null ? pai.TransformVector(direcao).magnitude : 1f;
+        if (fator <= 0.000001f) return atual;
+        float escala = Mathf.Abs(tamanho) / fator;
+        if (float.IsNaN(escala) || float.IsInfinity(escala) || escala <= 0f) return atual;
+        return atual < 0f ? -escala : escala;
+    }
+}
+
 internal static class LayoutPopupsEquipamentos
 {
     private sealed class Entrada
@@ -1329,6 +1334,7 @@ internal static class LayoutPopupsEquipamentos
         public float meiaLargura;
         public float centroVisual;
         public float centroNaLinha;
+        public Vector3? escalaVisual;
     }
 
     private static readonly List<Entrada> entradas = new List<Entrada>();
@@ -1337,7 +1343,7 @@ internal static class LayoutPopupsEquipamentos
     private static void Limpar() { entradas.Clear(); }
 
     public static void Atualizar(GameObject popup, Camera camera, Vector3 posicao,
-        Vector3 rotacao, float espacamento)
+        Vector3 rotacao, float espacamento, Vector3? escalaVisual = null)
     {
         entradas.RemoveAll(e => e.popup == null || e.camera == null || !e.popup.activeInHierarchy);
         if (popup == null || !popup.activeInHierarchy || camera == null)
@@ -1352,6 +1358,7 @@ internal static class LayoutPopupsEquipamentos
         entrada.posicao = posicao;
         entrada.rotacao = rotacao;
         entrada.espacamento = Mathf.Max(0f, espacamento);
+        entrada.escalaVisual = escalaVisual;
         Reorganizar();
     }
 
@@ -1396,6 +1403,8 @@ internal static class LayoutPopupsEquipamentos
         foreach (Entrada entrada in entradas)
         {
             entrada.popup.transform.rotation = entrada.camera.transform.rotation * Quaternion.Euler(entrada.rotacao);
+            if (entrada.escalaVisual.HasValue)
+                EscalaVisualEquipamento.AplicarNoMundo(entrada.popup.transform, entrada.escalaVisual.Value);
             MedirLargura(entrada);
         }
         foreach (Entrada primeira in entradas)

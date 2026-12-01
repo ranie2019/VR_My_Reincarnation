@@ -35,19 +35,27 @@ public class AvatarBody : MonoBehaviour
     public bool suavizarMaos = false;
     public bool moverCorpo = true;
 
+    [Header("Avatar de corpo inteiro (opcional)")]
+    [Tooltip("Ativado quando o avatar e movido pelo AvatarVRIKController. O AvatarBody continua expondo cabeca, maos e corpo para IA/equipamentos, mas nao reposiciona esses ossos.")]
+    public bool avatarControladoPorIK = false;
+
     private Transform ajusteCameraOlhosRoot;
     private Vector3 deslocamentoCameraOlhosMundo;
 
     void Awake()
     {
-        CriarRaizDeAjusteDaCamera();
+        if (!avatarControladoPorIK)
+            CriarRaizDeAjusteDaCamera();
     }
 
     void LateUpdate()
     {
         if (!cameraCabeca) return;
 
+        if (avatarControladoPorIK)
+            return;
         AplicarAjusteCameraOlhos();
+
         AtualizarCabecaComOffsetCabeca();
         AtualizarMaos();
 

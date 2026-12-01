@@ -29,6 +29,8 @@ public class EquiparPeitoral : MonoBehaviour
 
     [Header("Popup")]
     [SerializeField] private GameObject popupInfo;
+    private Vector3? escalaVisualPopup;
+    private Vector3 escalaLocalPopup;
     [SerializeField] private float tempoParaFecharPopup = 10f;
     [SerializeField] private Camera cameraJogador;
     [SerializeField] private Vector3 posicaoPopupNaCamera = new Vector3(0f, 0f, 1.5f);
@@ -71,6 +73,11 @@ public class EquiparPeitoral : MonoBehaviour
         interactable = GetComponent<XRBaseInteractable>();
         ResolverPontoEquipamento();
         BuscarPopup();
+        if (popupInfo != null)
+        {
+            escalaVisualPopup = popupInfo.transform.lossyScale;
+            escalaLocalPopup = popupInfo.transform.localScale;
+        }
 
         if (cameraJogador == null)
             cameraJogador = Camera.main;
@@ -451,7 +458,7 @@ public class EquiparPeitoral : MonoBehaviour
             return;
 
         LayoutPopupsEquipamentos.Atualizar(popupInfo, cameraJogador,
-            posicaoPopupNaCamera, rotacaoPopupNaCamera, espacamentoHorizontalPopups);
+            posicaoPopupNaCamera, rotacaoPopupNaCamera, espacamentoHorizontalPopups, escalaVisualPopup);
     }
 
     private void CancelarFechamentoPendente()
@@ -465,24 +472,14 @@ public class EquiparPeitoral : MonoBehaviour
     private void RemoverPopupVisivel()
     {
         LayoutPopupsEquipamentos.Remover(popupInfo);
+        if (popupInfo != null && escalaVisualPopup.HasValue)
+            popupInfo.transform.localScale = escalaLocalPopup;
     }
 
 
     private void AplicarEscalaMundoComoLocal(Vector3 escalaMundo)
     {
-        Vector3 escalaPai = transform.parent != null ? transform.parent.lossyScale : Vector3.one;
-        transform.localScale = new Vector3(
-            DividirSeguro(escalaMundo.x, escalaPai.x),
-            DividirSeguro(escalaMundo.y, escalaPai.y),
-            DividirSeguro(escalaMundo.z, escalaPai.z));
-    }
-
-    private static float DividirSeguro(float valor, float divisor)
-    {
-        if (Mathf.Approximately(divisor, 0f) || float.IsNaN(divisor) || float.IsInfinity(divisor))
-            return valor;
-        float resultado = valor / divisor;
-        return float.IsNaN(resultado) || float.IsInfinity(resultado) ? valor : resultado;
+        EscalaVisualEquipamento.AplicarNoMundo(transform, escalaMundo);
     }
 
     internal bool AtendeRestricao(StatusPlayer jogador)

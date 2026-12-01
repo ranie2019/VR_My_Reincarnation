@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -24,6 +26,8 @@ public static class ItemPersistenteIdEditorUtility
     static ItemPersistenteIdEditorUtility()
     {
         EditorApplication.delayCall += SincronizarIdentidadesAutomaticamente;
+        EditorApplication.playModeStateChanged += ConfigurarReposicaoDeItensDaCena.AoMudarPlayMode;
+        EditorSceneManager.sceneSaving += ConfigurarReposicaoDeItensDaCena.AoSalvarCena;
     }
 
     private static void SincronizarIdentidadesAutomaticamente()
@@ -492,5 +496,80 @@ public static class ItemPersistenteIdEditorUtility
         }
 
         return caminho;
+    }
+}
+
+internal sealed class ConfigurarReposicaoDeItensDaCena : IProcessSceneWithReport
+{
+    public int callbackOrder => 0;
+
+    public void OnProcessScene(Scene scene, BuildReport report)
+    {
+        PrepararCena(scene, preservarListaSeNaoEncontrar: true);
+    }
+
+    internal static void AoMudarPlayMode(PlayModeStateChange estado)
+    {
+        if (estado != PlayModeStateChange.ExitingEditMode) return;
+        for (int i = 0; i < SceneManager.sceneCount; i++)
+            PrepararCena(SceneManager.GetSceneAt(i));
+    }
+
+    internal static void AoSalvarCena(Scene scene, string caminho)
+    {
+        if (!EditorApplication.isPlaying)
+            PrepararCena(scene);
+    }
+
+    private static void PrepararCena(Scene scene, bool preservarListaSeNaoEncontrar = false)
+    {
+        if (!scene.IsValid() || !scene.isLoaded || EditorSceneManager.IsPreviewScene(scene))
+            return;
+        var gestores = new List<SaveManager>();
+        GameObject[] raizes = scene.GetRootGameObjects();
+        foreach (GameObject raiz in raizes)
+            gestores.AddRange(raiz.GetComponentsInChildren<SaveManager>(true));
+        if (gestores.Count == 0) return;
+
+        // O Unity prepara a cena antes de criar os clones durante a partida.
+        var originais = new List<KeyValuePair<ItemPersistente, GameObject>>();
+        var modelos = new Dictionary<string, GameObject>();
+        foreach (GameObject raiz in raizes)
+        {
+            foreach (ItemPersistente item in raiz.GetComponentsInChildren<ItemPersistente>(true))
+            {
+                if (item.GetComponent<Respawnitem>() != null || item.GetComponent<Cocumelo>() != null ||
+                    !PrefabUtility.IsAnyPrefabInstanceRoot(item.gameObject))
+                    continue;
+
+                string caminho = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(item.gameObject);
+                if (string.IsNullOrEmpty(caminho)) continue;
+                if (!modelos.TryGetValue(caminho, out GameObject modelo))
+                {
+                    modelo = AssetDatabase.LoadAssetAtPath<GameObject>(caminho);
+                    modelos.Add(caminho, modelo);
+                }
+                if (modelo != null && modelo.GetComponent<ItemPersistente>() != null)
+                    originais.Add(new KeyValuePair<ItemPersistente, GameObject>(item, modelo));
+            }
+        }
+
+        // A cena processada pode ja ter perdido os vinculos de prefab.
+        if (preservarListaSeNaoEncontrar && originais.Count == 0) return;
+        foreach (SaveManager gestor in gestores)
+        {
+            using (var serializado = new SerializedObject(gestor))
+            {
+                SerializedProperty lista = serializado.FindProperty("originaisComReposicao");
+                lista.arraySize = originais.Count;
+                for (int i = 0; i < originais.Count; i++)
+                {
+                    SerializedProperty entrada = lista.GetArrayElementAtIndex(i);
+                    entrada.FindPropertyRelative("original").objectReferenceValue = originais[i].Key;
+                    entrada.FindPropertyRelative("prefab").objectReferenceValue = originais[i].Value;
+                }
+                serializado.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
     }
 }

@@ -12,6 +12,8 @@ public class SaveManager : MonoBehaviour
     public static SaveManager Instancia { get; private set; }
     private const string TipoObjetoItemPersistente = "ItemPersistente";
     private const string PrefixoObjetoItemPersistente = "ITEM_";
+    private const string IdPlayerNormal = "28c25074cd1643a88d63978ecae02b91";
+    private const string IdPlayerCorpoInteiro = "e8faaf686b9d47c4abf36a49161aed61";
     private readonly List<KeyValuePair<ItemPersistente, string>> equipamentosParaRestaurar = new List<KeyValuePair<ItemPersistente, string>>();
     private readonly Dictionary<string, SceneObjectSaveData> registrosCenaIsolados = new Dictionary<string, SceneObjectSaveData>();
 
@@ -27,9 +29,37 @@ public class SaveManager : MonoBehaviour
     [SerializeField] private Transform player;
     [SerializeField] private bool salvarPosicaoPlayer = true;
     [SerializeField] private bool salvarRotacaoPlayer = true;
+    private Pose? spawnPlayer;
+    private Pose? ultimaPoseValidaPlayer;
+    private Transform jogadorMonitorado;
+    private float proximaAmostraPose;
 
     [Header("Inventario")]
     [SerializeField] private bool salvarInventario = true;
+    [SerializeField, HideInInspector] private ConfiguracaoReposicaoCena[] originaisComReposicao;
+    [SerializeField, HideInInspector] private ConfiguracaoReposicaoCena[] reposicaoDeCenaFallback;
+
+    private readonly Dictionary<string, ItemComReposicao> itensComReposicao = new Dictionary<string, ItemComReposicao>();
+    private float proximaVerificacaoReposicao;
+
+    [Serializable]
+    private sealed class ConfiguracaoReposicaoCena
+    {
+        public ItemPersistente original;
+        public string origem;
+        public GameObject prefab;
+    }
+
+    private sealed class ItemComReposicao
+    {
+        public ItemPersistente atual;
+        public GameObject prefab;
+        public string instanciaId;
+        public string nome;
+        public Vector3 posicao;
+        public Quaternion rotacao;
+        public Vector3 escalaMundo;
+    }
 
     private readonly HashSet<string> removidosPermanentemente = new HashSet<string>();
     private readonly Dictionary<string, ItemPersistente> originaisCena = new Dictionary<string, ItemPersistente>();
@@ -37,7 +67,8 @@ public class SaveManager : MonoBehaviour
     private bool originaisRegistrados;
     public void RegistrarRemocaoPermanente(string id)
     {
-        if (EstadoCarregamento != EstadoCarga.EmAndamento && ItemPersistente.InstanciaIdEhGuidValido(id))
+        if (EstadoCarregamento != EstadoCarga.EmAndamento && ItemPersistente.InstanciaIdEhGuidValido(id) &&
+            !itensComReposicao.ContainsKey(id))
             removidosPermanentemente.Add(id);
     }
     private void RegistrarOriginaisCena()
@@ -60,12 +91,83 @@ public class SaveManager : MonoBehaviour
             item.DefinirOrigemCena(id);
             if (!item.PossuiRespawnIntencional()) originaisCena[id] = item;
         }
+        RegistrarItensComReposicao();
+    }
+
+    private void RegistrarItensComReposicao()
+    {
+        RegistrarItensComReposicao(originaisComReposicao);
+        RegistrarItensComReposicao(reposicaoDeCenaFallback);
+        if (debugSave && itensComReposicao.Count > 0)
+            Debug.Log("[SaveManager] Originais da cena com reposicao: " + itensComReposicao.Count, this);
+    }
+
+    private void RegistrarItensComReposicao(ConfiguracaoReposicaoCena[] configuracoes)
+    {
+        if (configuracoes == null) return;
+        foreach (ConfiguracaoReposicaoCena configuracao in configuracoes)
+        {
+            ItemPersistente original = configuracao?.original;
+            if (original == null && !string.IsNullOrEmpty(configuracao?.origem))
+                originaisCena.TryGetValue(configuracao.origem, out original);
+            if (original == null || original.PossuiRespawnIntencional()) continue;
+            string id = original.OrigemCenaId;
+            if (string.IsNullOrEmpty(id) || itensComReposicao.ContainsKey(id)) continue;
+
+            GameObject prefab = configuracao.prefab;
+            if (prefab == null || prefab.scene.IsValid() ||
+                !prefab.TryGetComponent(out ItemPersistente modelo) ||
+                !modelo.CorrespondeAoItemId(original.ObterTipoItemId()))
+            {
+                Debug.LogWarning("[SaveManager] Prefab de reposicao indisponivel: " + original.name, original);
+                continue;
+            }
+
+            Transform origem = original.transform;
+            itensComReposicao.Add(id, new ItemComReposicao
+            {
+                atual = original,
+                prefab = prefab,
+                instanciaId = original.ObterInstanciaId(),
+                nome = original.name,
+                posicao = origem.position,
+                rotacao = origem.rotation,
+                escalaMundo = origem.lossyScale
+            });
+        }
+    }
+
+    private void ReporOriginaisDestruidos()
+    {
+        if (itensComReposicao.Count == 0 || operacoesCriticas > 0 || !cenaDosOriginais.isLoaded ||
+            Time.unscaledTime < proximaVerificacaoReposicao ||
+            (EstadoCarregamento != EstadoCarga.Concluido && EstadoCarregamento != EstadoCarga.SessaoNova))
+            return;
+
+        proximaVerificacaoReposicao = Time.unscaledTime + 0.5f;
+        foreach (var par in itensComReposicao)
+        {
+            ItemComReposicao item = par.Value;
+            if (item.atual != null) continue;
+
+            GameObject reposicao = Instantiate(item.prefab, item.posicao, item.rotacao);
+            if (reposicao.scene != cenaDosOriginais)
+                SceneManager.MoveGameObjectToScene(reposicao, cenaDosOriginais);
+            reposicao.name = item.nome;
+            item.atual = reposicao.GetComponent<ItemPersistente>();
+            item.atual.DefinirInstanciaId(item.instanciaId);
+            item.atual.DefinirOrigemCena(par.Key);
+            EscalaVisualEquipamento.AplicarNoMundo(reposicao.transform, item.escalaMundo);
+            originaisCena[par.Key] = item.atual;
+            SolicitarSalvamentoInventario();
+        }
     }
     private List<string> CapturarRemocoesPermanentes()
     {
         if (cenaDosOriginais.isLoaded)
             foreach (var par in originaisCena)
-                if (par.Value == null) removidosPermanentemente.Add(par.Key);
+                if (par.Value == null && !itensComReposicao.ContainsKey(par.Key))
+                    removidosPermanentemente.Add(par.Key);
         return new List<string>(removidosPermanentemente);
     }
     private void AplicarRemocoesPermanentes(SaveData data)
@@ -148,6 +250,10 @@ public class SaveManager : MonoBehaviour
     {
         RegistrarOriginaisCena();
         RegistrarObjetosSalvaveisNaCena();
+        Transform playerNaCena = ResolverTransformPlayer(ResolverStatusPlayer());
+        jogadorMonitorado = playerNaCena;
+        if (playerNaCena != null)
+            spawnPlayer = new Pose(playerNaCena.position, playerNaCena.rotation);
 
         if (EstadoCarregamento != EstadoCarga.NaoIniciado) return;
         if (!ArquivoSaveSeguro.ExisteAlgumaGeracao(CaminhoSave))
@@ -169,6 +275,14 @@ public class SaveManager : MonoBehaviour
 
     private void Update()
     {
+        ReporOriginaisDestruidos();
+        if (jogadorMonitorado != null && Time.unscaledTime >= proximaAmostraPose &&
+            (EstadoCarregamento == EstadoCarga.Concluido || EstadoCarregamento == EstadoCarga.SessaoNova))
+        {
+            proximaAmostraPose = Time.unscaledTime + 0.5f;
+            ultimaPoseValidaPlayer = ObterPoseComChao(jogadorMonitorado) ?? ultimaPoseValidaPlayer;
+        }
+
         if (!salvamentoInventarioPendente || Time.unscaledTime < instanteSalvarInventario || operacoesCriticas > 0)
             return;
         salvamentoInventarioPendente = false;
@@ -211,7 +325,7 @@ public class SaveManager : MonoBehaviour
                 versaoSave = SaveData.VersaoAtual,
                 itensRemovidosPermanentemente = CapturarRemocoesPermanentes(),
                 dataSave = DateTime.Now.ToString("O"),
-                player = CriarPlayerSaveData(),
+                player = CriarPlayerSaveData(validarPosicao: true),
                 inventario = salvarInventario ? CapturarInventarioAtual() : new List<InventorySaveData>(),
                 objetosCena = CapturarObjetosCena(),
                 cogumelosPendentes = new List<RespawnNatureza.EstadoPontoCogumelo>(),
@@ -306,8 +420,8 @@ public class SaveManager : MonoBehaviour
                 if (adapterCarga == null || !adapterCarga.TentarCarregarInventario(escolhido.inventario, out erroCarga, true))
                     throw new InvalidOperationException(adapterCarga == null ? "Adapter indisponivel." : erroCarga);
             }
-            RestaurarPlayer(escolhido.player, false);
             RestaurarObjetosCena(escolhido.objetosCena, ExtrairInstanciaIdsInventario(escolhido.inventario));
+            RestaurarPosicaoDaSessao(escolhido);
             foreach (var equipamento in equipamentosParaRestaurar)
                 gerenciadorEquipamentos.RestaurarEquipamentoVestido(equipamento.Key, equipamento.Value);
             // HP/MP so sao sincronizados depois de recuperar os bonus vestidos.
@@ -324,6 +438,13 @@ public class SaveManager : MonoBehaviour
             adapterCarga?.ConfirmarCargaGlobal();
             foreach (var objeto in remocoesDuranteCarga)
                 if (objeto != null) { objeto.SetActive(false); Destroy(objeto); }
+            // So a carga confirmada pode substituir a instancia original pelo item restaurado.
+            foreach (var par in itensComReposicao)
+                if (originaisCena.TryGetValue(par.Key, out ItemPersistente restaurado))
+                    par.Value.atual = restaurado;
+            Transform playerCarregado = ResolverTransformPlayer(ResolverStatusPlayer());
+            if (playerCarregado != null)
+                ultimaPoseValidaPlayer = ObterPoseComChao(playerCarregado);
             EstadoCarregamento = EstadoCarga.Concluido;
             if (registrosCenaIsolados.Count > 0)
                 Debug.LogWarning("[SaveManager] " + registrosCenaIsolados.Count + " registros antigos de cena foram isolados. Dados preservados no save; nenhuma copia recriada.", this);
@@ -380,9 +501,11 @@ public class SaveManager : MonoBehaviour
         // Cajado de Ferro: a origem dos saves antigos corresponde ao unico exemplar
         // do mesmo prefab na Cena Principal. O ID individual do item continua separado.
         const string cajadoAntigo = "1e67eb9f32f09d1e68e6eb735180dee1";
-        const string cajadoAtual = "fdb340162b074a9abe7e0790079a2f45";
-        if (id == cajadoAntigo) return cajadoAtual;
-        if (id == PrefixoObjetoItemPersistente + cajadoAntigo) return PrefixoObjetoItemPersistente + cajadoAtual;
+        const string cajadoIntermediario = "fdb340162b074a9abe7e0790079a2f45";
+        const string cajadoAtual = "ad7ec6d83fbd44a48d941e2229129aa5";
+        if (id == cajadoAntigo || id == cajadoIntermediario) return cajadoAtual;
+        if (id == PrefixoObjetoItemPersistente + cajadoAntigo ||
+            id == PrefixoObjetoItemPersistente + cajadoIntermediario) return PrefixoObjetoItemPersistente + cajadoAtual;
         return id;
     }
 
@@ -487,6 +610,12 @@ public class SaveManager : MonoBehaviour
             foreach (string id in data.itensRemovidosPermanentemente)
                 if (!ItemPersistente.InstanciaIdEhGuidValido(id) || !removidos.Add(id))
                     throw new InvalidDataException("ID de remocao permanente invalido ou repetido.");
+        if (itensComReposicao.Count > 0 && data.itensRemovidosPermanentemente != null)
+        {
+            // Conserva as remocoes de itens que nao possuem um ponto original de reposicao.
+            data.itensRemovidosPermanentemente.RemoveAll(itensComReposicao.ContainsKey);
+            removidos.ExceptWith(itensComReposicao.Keys);
+        }
         var slots = new HashSet<int>();
         var ids = new HashSet<string>();
         foreach (InventorySaveData item in data.inventario)
@@ -603,6 +732,7 @@ public class SaveManager : MonoBehaviour
                     throw new InvalidDataException("Missao salva indisponivel: " + missao.idMissao);
         }
         var registrados = CriarMapaObjetosRegistrados();
+        MigrarIdPlayerDaCena(data.objetosCena, registrados);
         var existentes = ObterItensPersistentesSoltosCena();
         var idsReservados = ObterIdsReservadosParaCargaCena(data.objetosCena, ExtrairInstanciaIdsInventario(data.inventario));
         var usados = new HashSet<ItemPersistente>();
@@ -738,6 +868,7 @@ public class SaveManager : MonoBehaviour
             foreach (string caminho in ArquivoSaveSeguro.Candidatos(CaminhoSave))
                 if (File.Exists(caminho)) File.Move(caminho, caminho + sufixo);
             EstadoCarregamento = EstadoCarga.SessaoNova;
+            ultimaPoseValidaPlayer = null;
             ArquivoCarregado = null;
             UltimoDiagnosticoCarga = "Save desvinculado explicitamente; arquivos anteriores preservados.";
         }
@@ -765,6 +896,9 @@ public class SaveManager : MonoBehaviour
     {
         if (ObjetoEhNulo(objeto) || objetosRegistrados.Contains(objeto))
             return;
+        if (objeto is ObjetoPersistente persistente && persistente.CompareTag("Player") &&
+            !persistente.gameObject.activeInHierarchy)
+            return;
 
         objetosRegistrados.Add(objeto);
     }
@@ -777,7 +911,7 @@ public class SaveManager : MonoBehaviour
         objetosRegistrados.Remove(objeto);
     }
 
-    private PlayerSaveData CriarPlayerSaveData()
+    private PlayerSaveData CriarPlayerSaveData(bool validarPosicao = false)
     {
         PlayerSaveData data = new PlayerSaveData
         {
@@ -787,12 +921,24 @@ public class SaveManager : MonoBehaviour
         StatusPlayer status = ResolverStatusPlayer();
         Transform playerResolvido = ResolverTransformPlayer(status);
 
+        Pose? pose = null;
         if (playerResolvido != null)
         {
-            Vector3 posicao = playerResolvido.position;
-            Vector3 rotacao = playerResolvido.eulerAngles;
+            if (validarPosicao)
+            {
+                ultimaPoseValidaPlayer = ObterPoseComChao(playerResolvido) ?? ultimaPoseValidaPlayer;
+                pose = ultimaPoseValidaPlayer;
+            }
+            else
+                pose = new Pose(playerResolvido.position, playerResolvido.rotation);
+        }
 
+        if (pose.HasValue)
+        {
+            Vector3 posicao = pose.Value.position;
+            Vector3 rotacao = pose.Value.rotation.eulerAngles;
             data.playerTransformSalvo = true;
+            data.poseSalvaNoXR = true;
             data.posX = posicao.x;
             data.posY = posicao.y;
             data.posZ = posicao.z;
@@ -807,7 +953,91 @@ public class SaveManager : MonoBehaviour
         return data;
     }
 
-    private void RestaurarPlayer(PlayerSaveData data, bool restaurarStatus = true)
+    private Pose? ObterPoseComChao(Transform jogador)
+    {
+        return PosicaoComChao(jogador, jogador.position)
+            ? new Pose(jogador.position, jogador.rotation)
+            : (Pose?)null;
+    }
+
+    private static bool PosicaoComChao(Transform jogador, Vector3 posicao)
+    {
+        if (!VetorFinito(posicao)) return false;
+
+        // Uma queda no vazio pode gerar coordenadas finitas, mas sem chao proximo.
+        Vector3 origem = posicao + Vector3.up * 0.25f;
+        foreach (RaycastHit hit in Physics.RaycastAll(origem, Vector3.down, 12.25f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider.transform.IsChildOf(jogador) ||
+                Physics.GetIgnoreLayerCollision(jogador.gameObject.layer, hit.collider.gameObject.layer))
+                continue;
+
+            if (hit.normal.y >= 0.35f) return true;
+        }
+        return false;
+    }
+
+    private void RestaurarPosicaoDaSessao(SaveData save)
+    {
+        Transform jogador = ResolverTransformPlayer(ResolverStatusPlayer());
+        if (jogador == null) return;
+
+        PlayerSaveData dados = save.player;
+        Pose? destino = null;
+        bool mesmaCena = string.IsNullOrEmpty(dados.sceneName) ||
+            dados.sceneName == SceneManager.GetActiveScene().name;
+        Physics.SyncTransforms();
+        if (mesmaCena && dados.poseSalvaNoXR && dados.playerTransformSalvo)
+        {
+            Vector3 posicao = new Vector3(dados.posX, dados.posY, dados.posZ);
+            if (PosicaoComChao(jogador, posicao))
+                destino = new Pose(posicao, Quaternion.Euler(dados.rotX, dados.rotY, dados.rotZ));
+        }
+        else if (mesmaCena && !dados.poseSalvaNoXR &&
+                 jogador.TryGetComponent(out ObjetoPersistente persistente))
+        {
+            // O save antigo podia guardar a pose do pai ---XR--- no bloco Player.
+            SceneObjectSaveData legado = save.objetosCena.Find(registro =>
+                registro.objectId == persistente.ObterId() && registro.tipoObjeto == "Player");
+            if (legado != null)
+            {
+                Vector3 posicao = new Vector3(legado.posX, legado.posY, legado.posZ);
+                if (PosicaoComChao(jogador, posicao))
+                    destino = new Pose(posicao, Quaternion.Euler(legado.rotX, legado.rotY, legado.rotZ));
+            }
+        }
+
+        if (!destino.HasValue)
+        {
+            destino = spawnPlayer;
+            if (destino.HasValue && salvarPosicaoPlayer)
+                Debug.LogWarning("[SaveManager] Posicao salva indisponivel ou sem chao. Usando o spawn da cena.", this);
+        }
+        if (!destino.HasValue) return;
+
+        AplicarPosePlayer(jogador, destino.Value);
+    }
+
+    private void AplicarPosePlayer(Transform jogador, Pose pose)
+    {
+        if (!salvarPosicaoPlayer && !salvarRotacaoPlayer) return;
+
+        CharacterController controle = jogador.GetComponent<CharacterController>();
+        bool reativarControle = controle != null && controle.enabled;
+        if (reativarControle) controle.enabled = false;
+        try
+        {
+            jogador.SetPositionAndRotation(
+                salvarPosicaoPlayer ? pose.position : jogador.position,
+                salvarRotacaoPlayer ? pose.rotation : jogador.rotation);
+        }
+        finally
+        {
+            if (reativarControle) controle.enabled = true;
+        }
+    }
+
+    private void RestaurarPlayer(PlayerSaveData data)
     {
         if (data == null)
             return;
@@ -815,20 +1045,15 @@ public class SaveManager : MonoBehaviour
         StatusPlayer status = ResolverStatusPlayer();
         Transform playerResolvido = ResolverTransformPlayer(status);
 
-        // Saves antigos criados sem a referencia do Player possuem posicao e
-        // rotacao zeradas. O marcador impede que esses zeros teleportem o Player.
         if (data.playerTransformSalvo && playerResolvido != null)
         {
             Vector3 posicao = new Vector3(data.posX, data.posY, data.posZ);
-            if (salvarPosicaoPlayer && VetorFinito(posicao))
-                playerResolvido.position = posicao;
-
             Vector3 rotacao = new Vector3(data.rotX, data.rotY, data.rotZ);
-            if (salvarRotacaoPlayer && VetorFinito(rotacao))
-                playerResolvido.rotation = Quaternion.Euler(rotacao);
+            if (VetorFinito(posicao) && VetorFinito(rotacao))
+                AplicarPosePlayer(playerResolvido, new Pose(posicao, Quaternion.Euler(rotacao)));
         }
 
-        if (status != null && restaurarStatus)
+        if (status != null)
             RestaurarStatusPlayer(status, data);
     }
 
@@ -857,14 +1082,12 @@ public class SaveManager : MonoBehaviour
 
     private Transform ResolverTransformPlayer(StatusPlayer status)
     {
-        if (player != null)
-            return player;
-
-        if (status == null)
-            return null;
-
-        player = status.transform.root;
-        return player;
+        CharacterController controle = status != null
+            ? status.GetComponentInParent<CharacterController>(true)
+            : null;
+        if (controle != null) return controle.transform;
+        if (player != null) return player;
+        return status != null ? status.transform : null;
     }
 
     private List<SceneObjectSaveData> CapturarObjetosCena()
@@ -916,6 +1139,7 @@ public class SaveManager : MonoBehaviour
             return;
 
         Dictionary<string, ISalvavel> porId = CriarMapaObjetosRegistrados();
+        Transform jogador = ResolverTransformPlayer(ResolverStatusPlayer());
 
         for (int i = 0; i < objetosCena.Count; i++)
         {
@@ -928,7 +1152,10 @@ public class SaveManager : MonoBehaviour
 
             if (porId.TryGetValue(data.objectId, out ISalvavel objeto) && !ObjetoEhNulo(objeto))
             {
-                objeto.CarregarEstado(data);
+                if (objeto is ObjetoPersistente persistente && persistente.transform == jogador)
+                    persistente.CarregarEstado(data, restaurarTransformacao: false);
+                else
+                    objeto.CarregarEstado(data);
                 continue;
             }
 
@@ -980,7 +1207,9 @@ public class SaveManager : MonoBehaviour
         Transform itemTransform = item.transform;
         Vector3 posicao = itemTransform.position;
         Vector3 rotacao = itemTransform.eulerAngles;
-        Vector3 escala = itemTransform.localScale;
+        Vector3 escala = string.IsNullOrEmpty(estadoItem.posicaoEquipamento)
+            ? itemTransform.localScale
+            : itemTransform.lossyScale;
 
         return new SceneObjectSaveData
         {
@@ -1239,13 +1468,19 @@ public class SaveManager : MonoBehaviour
         SceneObjectSaveData data,
         ItemPersistente.EstadoCenaItem estadoItem)
     {
-        // Inicializa os encaixes/escala original de prefabs inativos antes de
-        // aplicar o Transform salvo, que pode estar compensado pelo osso do avatar.
-        if (!string.IsNullOrEmpty(estadoItem.posicaoEquipamento) && !item.gameObject.activeSelf)
+        bool vestido = !string.IsNullOrEmpty(estadoItem.posicaoEquipamento);
+        bool equipamentoDaCena = !string.IsNullOrEmpty(estadoItem.origemCenaId) &&
+            originaisCena.TryGetValue(estadoItem.origemCenaId, out ItemPersistente original) &&
+            original == item &&
+            item.TryGetComponent(out ItemInventarioDados dadosItem) &&
+            dadosItem.TipoNoInventario == TipoItemInventario.Equipamento;
+        // Inicializa encaixes e medidas do prefab antes de restaurar equipamento vestido.
+        if (vestido && !item.gameObject.activeSelf)
             item.gameObject.SetActive(true);
+        Vector3 escalaVisual = item.transform.lossyScale;
         item.AplicarEstadoCena(estadoItem);
         item.MarcarComoSoltoNaCena();
-        if (!string.IsNullOrEmpty(estadoItem.posicaoEquipamento))
+        if (vestido)
             equipamentosParaRestaurar.Add(new KeyValuePair<ItemPersistente, string>(item, estadoItem.posicaoEquipamento));
 
         Transform itemTransform = item.transform;
@@ -1261,7 +1496,9 @@ public class SaveManager : MonoBehaviour
             itemTransform.rotation = Quaternion.Euler(rotacao);
 
         Vector3 escala = new Vector3(data.scaleX, data.scaleY, data.scaleZ);
-        if (EscalaValida(escala))
+        if (vestido || equipamentoDaCena)
+            EscalaVisualEquipamento.AplicarNoMundo(itemTransform, escalaVisual);
+        else if (EscalaValida(escala))
             itemTransform.localScale = escala;
 
         if (item.gameObject.activeSelf != data.ativo)
@@ -1486,6 +1723,40 @@ public class SaveManager : MonoBehaviour
 
         return !string.IsNullOrWhiteSpace(data.objectId) &&
                data.objectId.StartsWith(PrefixoObjetoItemPersistente, StringComparison.Ordinal);
+    }
+
+    private static void MigrarIdPlayerDaCena(
+        List<SceneObjectSaveData> objetosCena, Dictionary<string, ISalvavel> registrados)
+    {
+        foreach (SceneObjectSaveData registro in objetosCena)
+        {
+            if (!string.Equals(registro.tipoObjeto, "Player", StringComparison.Ordinal) ||
+                registrados.ContainsKey(registro.objectId))
+                continue;
+
+            string idAtual;
+            if (registro.objectId == IdPlayerCorpoInteiro)
+                idAtual = IdPlayerNormal;
+            else if (registro.objectId == IdPlayerNormal)
+                idAtual = IdPlayerCorpoInteiro;
+            else
+                continue;
+
+            if (!registrados.TryGetValue(idAtual, out ISalvavel objeto) ||
+                !(objeto is ObjetoPersistente destino) || !destino.gameObject.activeInHierarchy ||
+                !destino.CompareTag("Player"))
+                continue;
+
+            if (objetosCena.Exists(outro => outro.objectId == idAtual))
+                throw new InvalidDataException("Save contem dois registros para o mesmo Player.");
+
+            registro.objectId = idAtual;
+            // A escala local pertence ao rig da cena atual.
+            Vector3 escalaAtual = destino.transform.localScale;
+            registro.scaleX = escalaAtual.x;
+            registro.scaleY = escalaAtual.y;
+            registro.scaleZ = escalaAtual.z;
+        }
     }
 
     private Dictionary<string, ISalvavel> CriarMapaObjetosRegistrados()

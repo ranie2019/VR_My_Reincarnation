@@ -107,6 +107,7 @@ public class Flecha : MonoBehaviour, IDano
     private bool popupAberto;
     private Transform paiPopup;
     private Vector3 posicaoOriginalPopup, escalaOriginalPopup;
+    private Vector3? escalaVisualPopup;
     private Quaternion rotacaoOriginalPopup;
     private float multiplicadorDano = 1f;
     private GameObject dono;
@@ -343,6 +344,8 @@ public class Flecha : MonoBehaviour, IDano
     {
         InstanciarEfeitoCriacao();
         ConfigurarPopup();
+        if (popup != null)
+            escalaVisualPopup = popup.transform.lossyScale;
         grab = GetComponentInParent<XRGrabInteractable>();
     }
 
@@ -523,7 +526,9 @@ public class Flecha : MonoBehaviour, IDano
             posicaoOriginalPopup = alvo.localPosition;
             rotacaoOriginalPopup = alvo.localRotation;
             escalaOriginalPopup = alvo.localScale;
+            Vector3 escalaVisual = escalaVisualPopup ?? alvo.lossyScale;
             alvo.SetParent(null, true);
+            EscalaVisualEquipamento.AplicarNoMundo(alvo, escalaVisual);
         }
         popupAberto = true;
         popup.SetActive(true);

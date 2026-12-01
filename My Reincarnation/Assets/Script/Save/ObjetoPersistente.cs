@@ -97,10 +97,17 @@ public class ObjetoPersistente : MonoBehaviour, ISalvavel
 
     public void CarregarEstado(SceneObjectSaveData data)
     {
+        CarregarEstado(data, restaurarTransformacao: true);
+    }
+
+    internal void CarregarEstado(SceneObjectSaveData data, bool restaurarTransformacao)
+    {
         if (data == null)
             return;
 
         estadoJson = data.estadoJson;
+        if (!restaurarTransformacao)
+            return;
 
         Vector3 posicao = new Vector3(data.posX, data.posY, data.posZ);
         if (salvarPosicao && VetorFinito(posicao))

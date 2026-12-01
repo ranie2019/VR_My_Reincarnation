@@ -58,6 +58,16 @@ public class AvatarVRIKController : MonoBehaviour
     public Vector3 offsetRotacaoMaoEsquerda = Vector3.zero;
     public Vector3 offsetPosicaoMaoDireita = Vector3.zero;
     public Vector3 offsetRotacaoMaoDireita = Vector3.zero;
+    public bool alinharDedosComMira;
+    [Range(-180f, 180f)] public float giroPalmaEsquerda;
+    [Range(-180f, 180f)] public float giroPalmaDireita;
+    private Quaternion baseMiraEsquerda, baseMiraDireita;
+    private bool temBaseEsquerda, temBaseDireita;
+
+#if UNITY_EDITOR
+    [Header("Diagnóstico das mãos no Editor")]
+    [SerializeField] private bool mostrarEixosDasMaos;
+#endif
 
     [Header("Ajustes dos Bracos")]
     public bool moverBracos = true;
@@ -68,6 +78,20 @@ public class AvatarVRIKController : MonoBehaviour
     public bool acompanharOmbros = true;
     public bool travarPosicaoOmbros = true;
     [Range(0f, 45f)] public float limiteRotacaoOmbroGraus = 20f;
+
+    [Header("IK exclusivo do Player Corpo Inteiro")]
+    public bool usarIKBracoCorpoInteiro = false;
+    [Range(0f, 1f)] public float pesoTorcaoAntebraco = 0.6f;
+    [Range(0f, 1f)] public float pesoTorcaoBraco = 0.25f;
+    [Range(0f, 180f)] public float limiteTorcaoAntebracoGraus = 90f;
+    [Range(0f, 180f)] public float limiteTorcaoBracoGraus = 45f;
+    [Range(0f, 0.99f)] public float inicioAcompanhamentoOmbro = 0.85f;
+    [Range(0f, 90f)] public float limiteOmbroAlcanceGraus = 25f;
+    [Min(0f)] public float velocidadeOmbro = 10f;
+    [Range(1f, 1.5f)] public float alongamentoMaximo = 1.1f;
+    [Tooltip("Limita o pulso ao alcance do braço quando o controle passa do comprimento do modelo.")]
+    public bool limitarPosicaoMaoAoAlcance;
+    public Vector3 direcaoCotoveloLocal = new Vector3(0.35f, -1f, -0.4f);
 
     [Header("Suavizacao")]
     [Tooltip("0 = instantaneo.")]
@@ -106,10 +130,65 @@ public class AvatarVRIKController : MonoBehaviour
     private bool poseNaturalBracoEsquerdoCapturada;
     private bool poseNaturalBracoDireitoCapturada;
 
+    // Separate rest-pose state keeps the legacy solver and its serialized fields unchanged.
+    private sealed class PoseBracoCompleto
+    {
+        public readonly Transform ombro, braco, antebraco, mao;
+        public readonly Vector3 posOmbro, posBraco, posAntebraco, posMao;
+        public readonly Quaternion rotOmbro, rotBraco, rotAntebraco, rotMao;
+        public Quaternion ombroSuavizado;
+
+        public PoseBracoCompleto(Transform o, Transform b, Transform a, Transform m)
+        {
+            ombro = o; braco = b; antebraco = a; mao = m;
+            posOmbro = o != null ? o.localPosition : Vector3.zero;
+            rotOmbro = o != null ? o.localRotation : Quaternion.identity;
+            posBraco = b.localPosition; posAntebraco = a.localPosition; posMao = m.localPosition;
+            rotBraco = b.localRotation; rotAntebraco = a.localRotation; rotMao = m.localRotation;
+            ombroSuavizado = rotOmbro;
+        }
+
+        public void Restaurar()
+        {
+            if (ombro != null) { ombro.localPosition = posOmbro; ombro.localRotation = rotOmbro; }
+            braco.localPosition = posBraco; braco.localRotation = rotBraco;
+            antebraco.localPosition = posAntebraco; antebraco.localRotation = rotAntebraco;
+            mao.localPosition = posMao; mao.localRotation = rotMao;
+        }
+    }
+
+    private PoseBracoCompleto poseCompletaEsquerda, poseCompletaDireita;
+    private Transform raizXR;
+    public bool animarPassosVR;
+    [Range(0.3f, 1f)] public float larguraBasePassosVR = 1f;
+    private PassosAvatarVR passos;
+    private Vector3 olhosLocaisDoModelo;
+    private Quaternion rotacaoInicialCabecaNoModelo = Quaternion.identity;
+
     private void Awake()
     {
+        if (usarIKBracoCorpoInteiro)
+            ConfigurarRigCorpoInteiro();
+        if (usarIKBracoCorpoInteiro && animarPassosVR && corpoAvatar != null)
+        {
+            Transform ce = ProcurarFilhoPorNome(corpoAvatar, "Coxa E", "LeftUpLeg");
+            Transform cd = ProcurarFilhoPorNome(corpoAvatar, "Coxa D", "RightUpLeg");
+            Transform je = ProcurarFilhoPorNome(ce, "Canela E", "LeftLeg");
+            Transform jd = ProcurarFilhoPorNome(cd, "Canela D", "RightLeg");
+            Transform pe = ProcurarFilhoPorNome(je, "Pe E", "LeftFoot");
+            Transform pd = ProcurarFilhoPorNome(jd, "Pe D", "RightFoot");
+            if (pe != null && pd != null)
+                passos = new PassosAvatarVR(corpoAvatar, ce, je, pe, cd, jd, pd, larguraBasePassosVR);
+            else
+                Debug.LogWarning("Passos VR: confira os ossos de coxa, canela e pé dos dois lados.", this);
+        }
         CapturarPosicaoInicialCameraOffset();
         ConfigurarBracosAutomaticamente();
+        if (usarIKBracoCorpoInteiro && alinharDedosComMira)
+        {
+            temBaseEsquerda = CapturarBaseMao(maoEsquerdaAvatar, true, out baseMiraEsquerda);
+            temBaseDireita = CapturarBaseMao(maoDireitaAvatar, false, out baseMiraDireita);
+        }
         CapturarPoseNaturalBracos();
         CapturarEixosNaturaisBracos();
     }
@@ -124,10 +203,17 @@ public class AvatarVRIKController : MonoBehaviour
         if (moverCorpo)
             AtualizarCorpo();
 
+        passos?.Atualizar(Time.deltaTime);
+
         AtualizarCabecaComOffsetOlhos();
         AtualizarOffsetCamera();
 
-        if (moverBracos)
+        if (moverBracos && usarIKBracoCorpoInteiro)
+        {
+            AtualizarBracoCompleto(poseCompletaEsquerda, controleEsquerdo, offsetPosicaoMaoEsquerda, offsetRotacaoMaoEsquerda, true);
+            AtualizarBracoCompleto(poseCompletaDireita, controleDireito, offsetPosicaoMaoDireita, offsetRotacaoMaoDireita, false);
+        }
+        else if (moverBracos)
         {
             AtualizarBracos();
 
@@ -139,6 +225,45 @@ public class AvatarVRIKController : MonoBehaviour
             AtualizarMaos();
         }
     }
+
+#if UNITY_EDITOR
+    private void OnDrawGizmosSelected()
+    {
+        if (!mostrarEixosDasMaos || !usarIKBracoCorpoInteiro)
+            return;
+
+        DesenharDiagnosticoMao(controleEsquerdo, maoEsquerdaAvatar, offsetPosicaoMaoEsquerda, offsetRotacaoMaoEsquerda);
+        DesenharDiagnosticoMao(controleDireito, maoDireitaAvatar, offsetPosicaoMaoDireita, offsetRotacaoMaoDireita);
+    }
+
+    private void DesenharDiagnosticoMao(Transform controle, Transform mao, Vector3 offsetPosicao, Vector3 offsetRotacao)
+    {
+        if (controle == null)
+            return;
+
+        Color corAnterior = Gizmos.color;
+        DesenharEixos(controle.position, controle.rotation, 0.18f);
+        Vector3 alvo = ObterPosicaoComOffset(controle, offsetPosicao);
+        DesenharEixos(alvo, RotacaoPulso(controle, offsetRotacao, controle == controleEsquerdo), 0.12f);
+        if (mao != null)
+        {
+            DesenharEixos(mao.position, mao.rotation, 0.07f);
+            Gizmos.color = Color.white;
+            Gizmos.DrawLine(alvo, mao.position);
+        }
+        Gizmos.color = corAnterior;
+    }
+
+    private static void DesenharEixos(Vector3 posicao, Quaternion rotacao, float comprimento)
+    {
+        Gizmos.color = Color.red;
+        Gizmos.DrawRay(posicao, rotacao * Vector3.right * comprimento);
+        Gizmos.color = Color.green;
+        Gizmos.DrawRay(posicao, rotacao * Vector3.up * comprimento);
+        Gizmos.color = Color.blue;
+        Gizmos.DrawRay(posicao, rotacao * Vector3.forward * comprimento);
+    }
+#endif
 
     public void OffsetVisao(Vector3 novoOffsetCamera)
     {
@@ -158,7 +283,7 @@ public class AvatarVRIKController : MonoBehaviour
 
     private void AtualizarOffsetCamera()
     {
-        if (!ajustarPosicaoCamera)
+        if (usarIKBracoCorpoInteiro || !ajustarPosicaoCamera)
             return;
 
         Transform alvoOffset = ObterAlvoOffsetCamera();
@@ -213,6 +338,8 @@ public class AvatarVRIKController : MonoBehaviour
             return;
 
         Quaternion alvoRot = cameraCabeca.rotation * Quaternion.Euler(offsetRotacaoCabeca);
+        if (usarIKBracoCorpoInteiro)
+            alvoRot *= rotacaoInicialCabecaNoModelo;
         AplicarRotacao(cabecaAvatar, alvoRot, suavizarCabeca);
     }
 
@@ -318,6 +445,123 @@ public class AvatarVRIKController : MonoBehaviour
                 AplicarPose(maoDireitaAvatar, alvoPos, alvoRot, suavizarMaos);
             }
         }
+    }
+
+    private bool CapturarBaseMao(Transform mao, bool esquerda, out Quaternion baseMira)
+    {
+        baseMira = Quaternion.identity;
+        if (mao == null) return false;
+        string lado = esquerda ? "LeftHand" : "RightHand";
+        Transform indicador = ProcurarFilhoPorNome(mao, lado + "Index1");
+        Transform ponta = ProcurarFilhoPorNome(mao, lado + "Index3", lado + "Index2");
+        Transform minimo = ProcurarFilhoPorNome(mao, lado + "Pinky1");
+        Transform dedos = ponta != null ? ponta : ProcurarFilhoPorNome(mao, esquerda ? "Dedos E" : "Dedo D", lado + "Middle1");
+        if (dedos == null) return false;
+        Vector3 frente = mao.InverseTransformDirection(dedos.position - (indicador != null && ponta != null ? indicador.position : mao.position));
+        if (frente.sqrMagnitude < 0.00000001f) return false;
+        Quaternion original = Quaternion.Euler(esquerda ? offsetRotacaoMaoEsquerda : offsetRotacaoMaoDireita);
+        baseMira = Quaternion.FromToRotation(original * frente, Vector3.forward) * original;
+        if (indicador != null && minimo != null)
+        {
+            Vector3 acima = mao.InverseTransformDirection(indicador.position - minimo.position);
+            if (Vector3.Cross(frente.normalized, acima).sqrMagnitude > 0.00000001f)
+                baseMira = Quaternion.Inverse(Quaternion.LookRotation(frente, acima));
+        }
+        return true;
+    }
+
+    private Quaternion RotacaoPulso(Transform controle, Vector3 offset, bool esquerda)
+    {
+        Quaternion baseLocal = Quaternion.Euler(offset);
+        if (alinharDedosComMira && (esquerda ? temBaseEsquerda : temBaseDireita))
+            baseLocal = esquerda ? baseMiraEsquerda : baseMiraDireita;
+        float giro = esquerda ? giroPalmaEsquerda : giroPalmaDireita;
+        return controle.rotation * Quaternion.AngleAxis(giro, Vector3.forward) * baseLocal;
+    }
+
+    private void AtualizarBracoCompleto(PoseBracoCompleto pose, Transform controle,
+        Vector3 offsetPosicao, Vector3 offsetRotacao, bool esquerdo)
+    {
+        if (pose == null || controle == null || !controle.gameObject.activeInHierarchy) return;
+        Vector3 alvo = ObterPosicaoComOffset(controle, offsetPosicao);
+        Quaternion rotacaoAlvo = RotacaoPulso(controle, offsetRotacao, esquerdo);
+        pose.Restaurar();
+
+        float superior = Vector3.Distance(pose.braco.position, pose.antebraco.position);
+        float inferior = Vector3.Distance(pose.antebraco.position, pose.mao.position);
+        float alcance = superior + inferior;
+        if (superior < 0.0001f || inferior < 0.0001f) return;
+
+        if (pose.ombro != null)
+        {
+            Quaternion desejada = pose.rotOmbro;
+            Vector3 eixo = pose.braco.position - pose.ombro.position;
+            Vector3 direcao = alvo - pose.ombro.position;
+            if (acompanharOmbros && eixo.sqrMagnitude > 0.000001f && direcao.sqrMagnitude > 0.000001f)
+            {
+                float t = Mathf.InverseLerp(Mathf.Clamp(inicioAcompanhamentoOmbro, 0f, 0.99f) * alcance,
+                    alcance, Vector3.Distance(pose.braco.position, alvo));
+                float limite = Mathf.Max(0f, limiteOmbroAlcanceGraus) * Mathf.Clamp01(pesoOmbro) * Mathf.SmoothStep(0f, 1f, t);
+                Quaternion mundo = Quaternion.RotateTowards(pose.ombro.rotation,
+                    Quaternion.FromToRotation(eixo, direcao) * pose.ombro.rotation, limite);
+                desejada = pose.ombro.parent != null ? Quaternion.Inverse(pose.ombro.parent.rotation) * mundo : mundo;
+            }
+            float fator = velocidadeOmbro <= 0f ? 1f : 1f - Mathf.Exp(-velocidadeOmbro * Time.deltaTime);
+            pose.ombroSuavizado = Quaternion.Slerp(pose.ombroSuavizado, desejada, fator);
+            pose.ombro.localRotation = pose.ombroSuavizado;
+        }
+
+        Vector3 raiz = pose.braco.position;
+        Vector3 delta = alvo - raiz;
+        float distancia = delta.magnitude;
+        Vector3 direcaoMao = distancia > 0.000001f ? delta / distancia : pose.braco.right;
+        float escala = Mathf.Clamp(distancia / alcance, 1f, Mathf.Clamp(alongamentoMaximo, 1f, 1.5f));
+        pose.antebraco.localPosition = pose.posAntebraco * escala;
+        pose.mao.localPosition = pose.posMao * escala;
+        superior *= escala; inferior *= escala;
+
+        float resolvida = Mathf.Clamp(distancia, Mathf.Abs(superior - inferior) + 0.000001f, superior + inferior);
+        Vector3 alvoPulso = limitarPosicaoMaoAoAlcance ? raiz + direcaoMao * resolvida : alvo;
+        Vector3 polo = direcaoCotoveloLocal;
+        if (esquerdo) polo.x = -polo.x;
+        Transform referencia = corpoAvatar != null ? corpoAvatar : transform;
+        Vector3 dobra = Vector3.ProjectOnPlane(referencia.TransformDirection(polo), direcaoMao);
+        if (dobra.sqrMagnitude < 0.000001f)
+            dobra = Vector3.ProjectOnPlane(referencia.forward, direcaoMao);
+        if (dobra.sqrMagnitude < 0.000001f)
+            dobra = Vector3.ProjectOnPlane(referencia.right, direcaoMao);
+        dobra.Normalize();
+        float x = (superior * superior - inferior * inferior + resolvida * resolvida) / (2f * resolvida);
+        Vector3 cotovelo = raiz + direcaoMao * x + dobra * Mathf.Sqrt(Mathf.Max(0f, superior * superior - x * x));
+        ApontarSegmento(pose.braco, pose.antebraco, cotovelo);
+        ApontarSegmento(pose.antebraco, pose.mao, alvoPulso);
+
+        if (!moverMaos) return;
+
+        // Measure wrist twist relative to the solved rest pose, including calibration.
+        Vector3 eixoAntebraco = (pose.mao.position - pose.antebraco.position).normalized;
+        Quaternion diferenca = rotacaoAlvo * Quaternion.Inverse(pose.mao.rotation);
+        float projecao = Vector3.Dot(new Vector3(diferenca.x, diferenca.y, diferenca.z), eixoAntebraco);
+        float torcao = projecao * projecao + diferenca.w * diferenca.w < 0.000001f
+            ? 0f : Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(projecao, diferenca.w) * Mathf.Rad2Deg);
+        float torcaoBraco = Mathf.Clamp(torcao * Mathf.Clamp01(pesoTorcaoBraco),
+            -Mathf.Max(0f, limiteTorcaoBracoGraus), Mathf.Max(0f, limiteTorcaoBracoGraus));
+        float torcaoAntebraco = Mathf.Clamp(torcao * Mathf.Clamp01(pesoTorcaoAntebraco),
+            -Mathf.Max(0f, limiteTorcaoAntebracoGraus), Mathf.Max(0f, limiteTorcaoAntebracoGraus));
+        Quaternion baseAntebraco = pose.antebraco.rotation;
+        Vector3 eixoBraco = (pose.antebraco.position - pose.braco.position).normalized;
+        pose.braco.rotation = Quaternion.AngleAxis(torcaoBraco, eixoBraco) * pose.braco.rotation;
+        // Cancel inherited upper-arm twist so the two configured shares are independent.
+        pose.antebraco.rotation = Quaternion.AngleAxis(torcaoAntebraco, eixoAntebraco) * baseAntebraco;
+        pose.mao.SetPositionAndRotation(alvoPulso, rotacaoAlvo);
+    }
+
+    private static void ApontarSegmento(Transform osso, Transform ponta, Vector3 alvo)
+    {
+        Vector3 atual = ponta.position - osso.position;
+        Vector3 desejada = alvo - osso.position;
+        if (atual.sqrMagnitude > 0.00000001f && desejada.sqrMagnitude > 0.00000001f)
+            osso.rotation = Quaternion.FromToRotation(atual, desejada) * osso.rotation;
     }
 
     private bool AtualizarBracoIKLado(
@@ -444,6 +688,12 @@ public class AvatarVRIKController : MonoBehaviour
         if (corpoAvatar == null)
             return;
 
+        if (usarIKBracoCorpoInteiro && raizXR != null)
+        {
+            AtualizarModeloCorpoInteiro();
+            return;
+        }
+
         Vector3 posicaoCameraSemOffsetVisual = cameraCabeca.position - deslocamentoCameraMundoAtual;
         Vector3 alvoPos = posicaoCameraSemOffsetVisual + offsetCorpo;
         Quaternion alvoRot = corpoAvatar.rotation;
@@ -460,6 +710,23 @@ public class AvatarVRIKController : MonoBehaviour
         AplicarPose(corpoAvatar, alvoPos, alvoRot, true);
     }
 
+    private void AtualizarModeloCorpoInteiro()
+    {
+        // O HMD controla a direcao e a posicao horizontal do modelo. O piso vem do XR Origin.
+        if (cameraCabeca.position.y - raizXR.position.y < 0.3f) return;
+
+        Quaternion rotacao = corpoAvatar.rotation;
+        Vector3 frente = Vector3.ProjectOnPlane(cameraCabeca.forward, Vector3.up);
+        if (corpoGiraNoY && frente.sqrMagnitude > 0.0001f)
+            rotacao = Quaternion.LookRotation(frente, Vector3.up);
+
+        Vector3 olhos = corpoAvatar.TransformVector(olhosLocaisDoModelo);
+        olhos = rotacao * (Quaternion.Inverse(corpoAvatar.rotation) * olhos);
+        Vector3 posicao = cameraCabeca.position - olhos;
+        posicao.y = raizXR.position.y;
+        AplicarPose(corpoAvatar, posicao, rotacao, true);
+    }
+
     private Vector3 ObterPosicaoComOffset(Transform fonte, Vector3 offsetLocal)
     {
         return offsetLocal.sqrMagnitude > 0.0000001f
@@ -470,6 +737,10 @@ public class AvatarVRIKController : MonoBehaviour
     [ContextMenu("Recapturar Pose Natural dos Bracos")]
     public void CapturarPoseNaturalBracos()
     {
+        poseCompletaEsquerda = bracoEsquerdoAvatar != null && antebracoEsquerdoAvatar != null && maoEsquerdaAvatar != null
+            ? new PoseBracoCompleto(ombroEsquerdoAvatar, bracoEsquerdoAvatar, antebracoEsquerdoAvatar, maoEsquerdaAvatar) : null;
+        poseCompletaDireita = bracoDireitoAvatar != null && antebracoDireitoAvatar != null && maoDireitaAvatar != null
+            ? new PoseBracoCompleto(ombroDireitoAvatar, bracoDireitoAvatar, antebracoDireitoAvatar, maoDireitaAvatar) : null;
         poseNaturalBracoEsquerdoCapturada = CapturarPoseNaturalBracoLado(
             ombroEsquerdoAvatar,
             bracoEsquerdoAvatar,
@@ -594,6 +865,47 @@ public class AvatarVRIKController : MonoBehaviour
         return eixoLocal.sqrMagnitude > 0.000001f;
     }
 
+    private void ConfigurarRigCorpoInteiro()
+    {
+        var origem = GetComponentInParent<Unity.XR.CoreUtils.XROrigin>();
+        if (origem == null) return;
+        raizXR = origem.transform;
+        if (cameraCabeca == null && origem.Camera != null)
+            cameraCabeca = origem.Camera.transform;
+
+        if (corpoAvatar == null) corpoAvatar = transform;
+        if (cabecaAvatar == null) cabecaAvatar = ProcurarFilhoPorNome(corpoAvatar, "Head", "Cabeca");
+        if (maoEsquerdaAvatar == null) maoEsquerdaAvatar = ProcurarFilhoPorNome(corpoAvatar, "Mao E", "LeftHand", "Mao Esquerda");
+        if (maoDireitaAvatar == null) maoDireitaAvatar = ProcurarFilhoPorNome(corpoAvatar, "Mao D", "RightHand", "Mao Direita");
+
+        // O prefab renomeia os ossos principais do modelo importado.
+        if (ombroEsquerdoAvatar == null) ombroEsquerdoAvatar = ProcurarFilhoPorNome(corpoAvatar, "Ombro E");
+        if (bracoEsquerdoAvatar == null) bracoEsquerdoAvatar = ProcurarFilhoPorNome(corpoAvatar, "Braco E");
+        if (antebracoEsquerdoAvatar == null) antebracoEsquerdoAvatar = ProcurarFilhoPorNome(corpoAvatar, "AnteBraco E");
+        if (ombroDireitoAvatar == null) ombroDireitoAvatar = ProcurarFilhoPorNome(corpoAvatar, "Ombro D");
+        if (bracoDireitoAvatar == null) bracoDireitoAvatar = ProcurarFilhoPorNome(corpoAvatar, "Braco D");
+        if (antebracoDireitoAvatar == null) antebracoDireitoAvatar = ProcurarFilhoPorNome(corpoAvatar, "AnteBraco D");
+
+        Transform olhoEsq = ProcurarFilhoPorNome(corpoAvatar, "LeftEye");
+        Transform olhoDir = ProcurarFilhoPorNome(corpoAvatar, "RightEye");
+        if (cabecaAvatar != null)
+        {
+            Vector3 olhos = olhoEsq != null && olhoDir != null
+                ? (olhoEsq.position + olhoDir.position) * 0.5f : cabecaAvatar.position;
+            olhosLocaisDoModelo = corpoAvatar.InverseTransformPoint(olhos);
+            rotacaoInicialCabecaNoModelo = Quaternion.Inverse(corpoAvatar.rotation) * cabecaAvatar.rotation;
+        }
+
+        if (origem.TryGetComponent(out AvatarBody avatar))
+        {
+            avatar.cabecaAvatar = cabecaAvatar;
+            avatar.maoEsquerdaAvatar = maoEsquerdaAvatar;
+            avatar.maoDireitaAvatar = maoDireitaAvatar;
+            Transform peito = ProcurarFilhoPorNome(corpoAvatar, "Peitoral", "Spine2", "UpperChest", "Peito");
+            avatar.corpoAvatar = peito != null ? peito : corpoAvatar;
+        }
+    }
+
     private void ConfigurarBracosAutomaticamente()
     {
         Transform raiz = corpoAvatar != null ? corpoAvatar : transform;
@@ -627,6 +939,11 @@ public class AvatarVRIKController : MonoBehaviour
             foreach (string nome in nomes)
             {
                 if (string.Equals(filho.name, nome, System.StringComparison.OrdinalIgnoreCase))
+                    return filho;
+                if (usarIKBracoCorpoInteiro &&
+                    filho.name.StartsWith("mixamorig", System.StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(filho.name.Substring("mixamorig".Length).TrimStart(':', '_', ' '),
+                        nome, System.StringComparison.OrdinalIgnoreCase))
                     return filho;
             }
         }

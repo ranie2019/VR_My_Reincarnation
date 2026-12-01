@@ -131,6 +131,7 @@ public class Escudo : MonoBehaviour
             audioSource = GetComponent<AudioSource>();
 
         ResolverPopupEscudo();
+        CapturarPoseOriginalPopup();
         NormalizarVida();
         FecharPopup();
     }
@@ -526,16 +527,24 @@ public class Escudo : MonoBehaviour
         if (fechamentoPopup != null) StopCoroutine(fechamentoPopup);
         fechamentoPopup = null;
     }
+    private void CapturarPoseOriginalPopup()
+    {
+        if (popup == null || posePopupCapturada) return;
+        Transform painel = popup.transform;
+        paiOriginalPopup = painel.parent;
+        posicaoOriginalPopup = painel.localPosition;
+        rotacaoOriginalPopup = painel.localRotation;
+        escalaOriginalPopup = painel.localScale;
+        Vector3 escala = painel.lossyScale;
+        escalaMundoPopup = new Vector3(Mathf.Abs(escala.x), Mathf.Abs(escala.y), Mathf.Abs(escala.z));
+        posePopupCapturada = true;
+    }
+
     private void PrepararPopup()
     {
         if (popup == null || popupIsolado) return;
+        CapturarPoseOriginalPopup();
         var t = popup.transform;
-        if (!posePopupCapturada)
-        {
-            paiOriginalPopup = t.parent; posicaoOriginalPopup = t.localPosition; rotacaoOriginalPopup = t.localRotation;
-            escalaOriginalPopup = t.localScale; var e = t.lossyScale;
-            escalaMundoPopup = new Vector3(Mathf.Abs(e.x), Mathf.Abs(e.y), Mathf.Abs(e.z)); posePopupCapturada = true;
-        }
         if (raizPopup == null)
         {
             raizPopup = new GameObject("[Popup Arma] " + name); raizPopup.hideFlags = HideFlags.DontSave;
