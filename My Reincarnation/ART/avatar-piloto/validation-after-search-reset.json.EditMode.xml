@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-24 02:51:01Z" end-time="2026-11-24 02:51:02Z" duration="0,4213421">
+  <test-suite type="TestSuite" id="1000" name="My Reincarnation" fullname="My Reincarnation" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-11-24 02:51:01Z" end-time="2026-11-24 02:51:02Z" duration="0.421342" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1005" name="AvatarValidation.EditMode.dll" fullname="D:/Unity Projetos/VR_My_Reincarnation/My Reincarnation/Library/ScriptAssemblies/AvatarValidation.EditMode.dll" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-11-24 02:51:01Z" end-time="2026-11-24 02:51:02Z" duration="0.413667" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="2864" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestFixture" id="1001" name="AvatarPrefabValidationTests" fullname="AvatarPrefabValidationTests" classname="AvatarPrefabValidationTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-11-24 02:51:01Z" end-time="2026-11-24 02:51:02Z" duration="0.412308" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-case id="1004" name="FullBodyPrefabDoesNotRunTwoArmSolvers" fullname="AvatarPrefabValidationTests.FullBodyPrefabDoesNotRunTwoArmSolvers" methodname="FullBodyPrefabDoesNotRunTwoArmSolvers" classname="AvatarPrefabValidationTests" runstate="Runnable" seed="661682295" result="Failed" start-time="2026-11-24 02:51:01Z" end-time="2026-11-24 02:51:02Z" duration="0.368244" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <failure>
+            <message><![CDATA[  RigBuilder compete com o IK analitico neste avatar
+  Expected: False
+  But was:  True
+]]></message>
+            <stack-trace><![CDATA[at AvatarPrefabValidationTests.FullBodyPrefabDoesNotRunTwoArmSolvers () [0x00095] in D:\Unity Projetos\VR_My_Reincarnation\My Reincarnation\Assets\OrchestratorValidation\EditMode\AvatarPrefabValidationTests.cs:26
+]]></stack-trace>
+          </failure>
+        </test-case>
+        <test-case id="1003" name="FullBodyPrefabHasUniformPositiveRootScale" fullname="AvatarPrefabValidationTests.FullBodyPrefabHasUniformPositiveRootScale" methodname="FullBodyPrefabHasUniformPositiveRootScale" classname="AvatarPrefabValidationTests" runstate="Runnable" seed="1618115813" result="Passed" start-time="2026-11-24 02:51:02Z" end-time="2026-11-24 02:51:02Z" duration="0.027169" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1002" name="FullBodyPrefabKeepsIntegrationReferences" fullname="AvatarPrefabValidationTests.FullBodyPrefabKeepsIntegrationReferences" methodname="FullBodyPrefabKeepsIntegrationReferences" classname="AvatarPrefabValidationTests" runstate="Runnable" seed="173679982" result="Passed" start-time="2026-11-24 02:51:02Z" end-time="2026-11-24 02:51:02Z" duration="0.001115" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[Saving results to: C:/Users/ranie/AppData/LocalLow/DefaultCompany/My Reincarnation\TestResults.xml
+Saving results to: C:/Users/ranie/AppData/LocalLow/DefaultCompany/My Reincarnation\TestResults.xml
+]]></output>
+        </test-case>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
