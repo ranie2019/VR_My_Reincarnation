@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 [DisallowMultipleComponent]
@@ -25,33 +25,122 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
     [Header("Luvas atuais")]
     [SerializeField] private EquiparManoplas luvaDireita;
     [SerializeField] private EquiparManoplas luvaEsquerda;
+    [SerializeField] private EquiparAntebraco antebracoDireito;
+    [SerializeField] private EquiparAntebraco antebracoEsquerdo;
+    [SerializeField] private EquiparOmbreiras ombreiraDireita;
+    [SerializeField] private EquiparOmbreiras ombreiraEsquerda;
+    [SerializeField] private EquiparPernas pernaDireita;
+    [SerializeField] private EquiparPernas pernaEsquerda;
+    public EquiparPernas PernaDireita => pernaDireita;
+    public EquiparPernas PernaEsquerda => pernaEsquerda;
+    public EquiparOmbreiras OmbreiraDireita => ombreiraDireita;
+    public EquiparOmbreiras OmbreiraEsquerda => ombreiraEsquerda;
 
     [Header("Elmo atual")]
     [SerializeField] private EquiparElmo elmoAtual;
 
     [Header("Peitoral atual")]
     [SerializeField] private EquiparPeitoral peitoralAtual;
+    [SerializeField] private EquiparPeitoral saiaAtual;
     private bool trocandoPeitoral;
     public EquiparPeitoral PeitoralAtual => peitoralAtual;
+    public EquiparPeitoral SaiaAtual => saiaAtual;
+
+    internal EquiparPeitoral ObterPeitoralCorrespondente(EquiparPeitoral item) =>
+        item is EquiparSaia ? saiaAtual : peitoralAtual;
+
+    private Transform ObterDestinoPeitoral(EquiparPeitoral item)
+    {
+        if (item is EquiparSaia)
+        {
+            var ik = GetComponentInChildren<AvatarVRIKController>();
+            return ik != null && ik.Quadril != null ? ik.Quadril : item.CorpoConfigurado;
+        }
+        return corpoAvatar != null ? corpoAvatar : item.CorpoConfigurado;
+    }
 
     public EquiparManoplas LuvaDireita => luvaDireita;
     public EquiparManoplas LuvaEsquerda => luvaEsquerda;
     public EquiparElmo ElmoAtual => elmoAtual;
+    public EquiparAntebraco AntebracoDireito => antebracoDireito;
+    public EquiparAntebraco AntebracoEsquerdo => antebracoEsquerdo;
+
+    internal EquiparManoplas ObterEquipamentoCorrespondente(EquiparManoplas item)
+    {
+        bool direita = item.LadoMao == LadoMaoEquipamento.Direita;
+        if (item is EquiparPernas) return direita ? pernaDireita : pernaEsquerda;
+        if (item is EquiparOmbreiras) return direita ? ombreiraDireita : ombreiraEsquerda;
+        return item is EquiparAntebraco
+            ? (direita ? antebracoDireito : antebracoEsquerdo)
+            : (direita ? luvaDireita : luvaEsquerda);
+    }
+
+    private static string PosicaoAntebraco(EquiparManoplas item) =>
+        item.LadoMao == LadoMaoEquipamento.Direita ? "antebraco-direito" : "antebraco-esquerdo";
+
+    private static string PosicaoPerna(EquiparManoplas item) =>
+        item.LadoMao == LadoMaoEquipamento.Direita ? "perna-direita" : "perna-esquerda";
+
+    private Transform ObterDestinoPerna(EquiparManoplas item)
+    {
+        var ik = GetComponentInChildren<AvatarVRIKController>();
+        Transform canela = ik == null ? null : item.LadoMao == LadoMaoEquipamento.Direita
+            ? ik.CanelaDireita : ik.CanelaEsquerda;
+        return canela != null ? canela : item.TransformMaoConfigurada;
+    }
+
+    private static string PosicaoOmbreira(EquiparManoplas item) =>
+        item.LadoMao == LadoMaoEquipamento.Direita ? "ombro-direito" : "ombro-esquerdo";
+
+    private Transform ObterDestinoOmbreira(EquiparManoplas item)
+    {
+        var ik = GetComponentInChildren<AvatarVRIKController>();
+        Transform destino = ik == null ? null : item.LadoMao == LadoMaoEquipamento.Direita
+            ? ik.ombroDireitoAvatar : ik.ombroEsquerdoAvatar;
+        return destino != null ? destino : item.TransformMaoConfigurada;
+    }
+
+    private Transform ObterDestinoAntebraco(EquiparManoplas item)
+    {
+        var ik = GetComponentInChildren<AvatarVRIKController>();
+        Transform destino = ik == null ? null : item.LadoMao == LadoMaoEquipamento.Direita
+            ? ik.antebracoDireitoAvatar : ik.antebracoEsquerdoAvatar;
+        return destino != null ? destino : item.TransformMaoConfigurada;
+    }
+
+    private static string NormalizarPosicao(EquiparManoplas item, string posicao)
+    {
+        if (posicao != "mao-direita" && posicao != "mao-esquerda") return posicao;
+        if (item is EquiparPernas) return PosicaoPerna(item);
+        if (item is EquiparOmbreiras) return PosicaoOmbreira(item);
+        return item is EquiparAntebraco ? PosicaoAntebraco(item) : posicao;
+    }
 
     // Identificadores persistentes; nao dependem do nome/traducao do prefab.
     internal static string IdentificarPosicaoVestida(GameObject item)
     {
         var luva = item.GetComponent<EquiparManoplas>();
         if (luva != null && luva.JaEquipado)
-            return luva.LadoMao == LadoMaoEquipamento.Direita ? "mao-direita" : "mao-esquerda";
+            return luva is EquiparPernas ? PosicaoPerna(luva) :
+                luva is EquiparOmbreiras ? PosicaoOmbreira(luva) :
+                luva is EquiparAntebraco ? PosicaoAntebraco(luva) :
+                luva.LadoMao == LadoMaoEquipamento.Direita ? "mao-direita" : "mao-esquerda";
         var elmo = item.GetComponent<EquiparElmo>();
         if (elmo != null && elmo.JaEquipado) return "cabeca";
         var peitoral = item.GetComponent<EquiparPeitoral>();
-        return peitoral != null && peitoral.JaEquipado ? "peitoral" : string.Empty;
+        return peitoral != null && peitoral.JaEquipado
+            ? peitoral is EquiparSaia ? "cintura" : "peitoral"
+            : string.Empty;
     }
 
     internal static bool PosicaoSaveValida(string posicao) => string.IsNullOrEmpty(posicao) ||
-        posicao == "mao-direita" || posicao == "mao-esquerda" || posicao == "cabeca" || posicao == "peitoral";
+        posicao == "mao-direita" || posicao == "mao-esquerda" || posicao == "cabeca" || posicao == "peitoral" ||
+        posicao == "antebraco-direito" || posicao == "antebraco-esquerdo" ||
+        posicao == "ombro-direito" || posicao == "ombro-esquerdo" ||
+        posicao == "perna-direita" || posicao == "perna-esquerda" || posicao == "cintura";
+
+    private static string NormalizarPosicaoSaia(EquiparPeitoral item, string posicao) =>
+        posicao == "peitoral" && item is EquiparSaia ? "cintura" : posicao;
 
     internal void ValidarEquipamentoParaCarga(GameObject item, string posicao)
     {
@@ -61,12 +150,28 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
         int tipos = (luva != null ? 1 : 0) + (item.GetComponent<EquiparElmo>() != null ? 1 : 0) +
             (item.GetComponent<EquiparPeitoral>() != null ? 1 : 0);
         if (tipos != 1) throw new System.IO.InvalidDataException("Item sem controlador unico de equipamento.");
+        posicao = NormalizarPosicao(luva, posicao);
+        var peitoral = item.GetComponent<EquiparPeitoral>();
+        posicao = NormalizarPosicaoSaia(peitoral, posicao);
         switch (posicao)
         {
+            case "perna-direita":
+            case "perna-esquerda":
+                valido = luva is EquiparPernas && PosicaoPerna(luva) == posicao && ObterDestinoPerna(luva) != null;
+                break;
+            case "ombro-direito":
+            case "ombro-esquerdo":
+                valido = luva is EquiparOmbreiras && PosicaoOmbreira(luva) == posicao && ObterDestinoOmbreira(luva) != null;
+                break;
+            case "antebraco-direito":
+            case "antebraco-esquerdo":
+                valido = luva is EquiparAntebraco && PosicaoAntebraco(luva) == posicao && ObterDestinoAntebraco(luva) != null;
+                break;
             case "mao-direita": valido = luva != null && luva.LadoMao == LadoMaoEquipamento.Direita && maoDireita != null; break;
             case "mao-esquerda": valido = luva != null && luva.LadoMao == LadoMaoEquipamento.Esquerda && maoEsquerda != null; break;
             case "cabeca": valido = item.GetComponent<EquiparElmo>() != null && cabecaAvatar != null; break;
-            case "peitoral": valido = item.GetComponent<EquiparPeitoral>() != null && corpoAvatar != null; break;
+            case "cintura": valido = peitoral is EquiparSaia && ObterDestinoPeitoral(peitoral) != null; break;
+            case "peitoral": valido = peitoral != null && !(peitoral is EquiparSaia) && corpoAvatar != null; break;
         }
         if (!valido) throw new System.IO.InvalidDataException("Equipamento ou destino indisponivel: " + posicao);
     }
@@ -74,11 +179,20 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
     internal void RestaurarEquipamentoVestido(ItemPersistente item, string posicao)
     {
         ValidarEquipamentoParaCarga(item.gameObject, posicao);
+        var manopla = item.GetComponent<EquiparManoplas>();
+        posicao = NormalizarPosicao(manopla, posicao);
+        posicao = NormalizarPosicaoSaia(item.GetComponent<EquiparPeitoral>(), posicao);
         bool sucesso;
         switch (posicao)
         {
             case "mao-direita":
-            case "mao-esquerda": sucesso = TentarEquiparLuva(item.GetComponent<EquiparManoplas>(), restaurandoSave: true); break;
+            case "mao-esquerda":
+            case "antebraco-direito":
+            case "antebraco-esquerdo":
+            case "ombro-direito":
+            case "ombro-esquerdo":
+            case "perna-direita":
+            case "perna-esquerda": sucesso = TentarEquiparLuva(manopla, restaurandoSave: true); break;
             case "cabeca": sucesso = TentarEquiparElmo(item.GetComponent<EquiparElmo>(), restaurandoSave: true); break;
             default: sucesso = TentarEquiparPeitoral(item.GetComponent<EquiparPeitoral>(), restaurandoSave: true); break;
         }
@@ -91,15 +205,37 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
     {
         if (luvaDireita != null) luvaDireita.Desequipar();
         if (luvaEsquerda != null) luvaEsquerda.Desequipar();
+        if (antebracoDireito != null) antebracoDireito.Desequipar();
+        if (antebracoEsquerdo != null) antebracoEsquerdo.Desequipar();
+        if (ombreiraDireita != null) ombreiraDireita.Desequipar();
+        if (ombreiraEsquerda != null) ombreiraEsquerda.Desequipar();
+        if (pernaDireita != null) pernaDireita.Desequipar();
+        if (pernaEsquerda != null) pernaEsquerda.Desequipar();
         if (elmoAtual != null) elmoAtual.Desequipar();
         if (peitoralAtual != null) peitoralAtual.Desequipar();
+        if (saiaAtual != null) saiaAtual.Desequipar();
+        saiaAtual = null;
         luvaDireita = null; luvaEsquerda = null; elmoAtual = null; peitoralAtual = null;
+        antebracoDireito = null; antebracoEsquerdo = null;
+        ombreiraDireita = null; ombreiraEsquerda = null;
+        pernaDireita = null; pernaEsquerda = null;
     }
 
     internal System.Action CapturarRecuperacaoEquipamentos()
     {
         var direita = luvaDireita; var esquerda = luvaEsquerda;
+        var pernaD = pernaDireita; var pernaE = pernaEsquerda;
+        var recuperarPernaD = pernaD != null ? pernaD.CapturarEstadoEquipadoParaCarga() : null;
+        var recuperarPernaE = pernaE != null ? pernaE.CapturarEstadoEquipadoParaCarga() : null;
+        var ombroD = ombreiraDireita; var ombroE = ombreiraEsquerda;
+        var recuperarOmbroD = ombroD != null ? ombroD.CapturarEstadoEquipadoParaCarga() : null;
+        var recuperarOmbroE = ombroE != null ? ombroE.CapturarEstadoEquipadoParaCarga() : null;
+        var bracadeiraDireita = antebracoDireito; var bracadeiraEsquerda = antebracoEsquerdo;
+        var recuperarBracadeiraDireita = bracadeiraDireita != null ? bracadeiraDireita.CapturarEstadoEquipadoParaCarga() : null;
+        var recuperarBracadeiraEsquerda = bracadeiraEsquerda != null ? bracadeiraEsquerda.CapturarEstadoEquipadoParaCarga() : null;
         var elmo = elmoAtual; var peitoral = peitoralAtual;
+        var saia = saiaAtual;
+        var recuperarSaia = saia != null ? saia.CapturarEstadoEquipadoParaCarga() : null;
         var recuperarDireita = direita != null ? direita.CapturarEstadoEquipadoParaCarga() : null;
         var recuperarEsquerda = esquerda != null ? esquerda.CapturarEstadoEquipadoParaCarga() : null;
         var recuperarElmo = elmo != null ? elmo.CapturarEstadoEquipadoParaCarga() : null;
@@ -113,9 +249,17 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
         return () =>
         {
             luvaDireita = direita; luvaEsquerda = esquerda; elmoAtual = elmo; peitoralAtual = peitoral;
+            saiaAtual = saia;
+            antebracoDireito = bracadeiraDireita; antebracoEsquerdo = bracadeiraEsquerda;
+            ombreiraDireita = ombroD; ombreiraEsquerda = ombroE;
+            pernaDireita = pernaD; pernaEsquerda = pernaE;
             foreach (var restaurar in partes) restaurar();
             recuperarDireita?.Invoke(); recuperarEsquerda?.Invoke();
+            recuperarBracadeiraDireita?.Invoke(); recuperarBracadeiraEsquerda?.Invoke();
+            recuperarOmbroD?.Invoke(); recuperarOmbroE?.Invoke();
+            recuperarPernaD?.Invoke(); recuperarPernaE?.Invoke();
             recuperarElmo?.Invoke(); recuperarPeitoral?.Invoke();
+            recuperarSaia?.Invoke();
         };
     }
 
@@ -128,7 +272,8 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
         }
 
         Instancia = this;
-        ResolverReferencias();
+        // Os pontos de encaixe do AvatarBody são configurados pelo IK em Awake.
+        // Resolve-os ao equipar ou carregar, após a inicialização do avatar.
     }
 
     private void OnDestroy()
@@ -147,9 +292,15 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
         ResolverReferencias();
 
         bool direita = novaLuva.LadoMao == LadoMaoEquipamento.Direita;
-        Transform maoDestino = direita ? maoDireita : maoEsquerda;
+        var antebraco = novaLuva as EquiparAntebraco;
+        var ombreira = novaLuva as EquiparOmbreiras;
+        var perna = novaLuva as EquiparPernas;
+        Transform maoDestino = perna != null ? ObterDestinoPerna(perna) :
+            ombreira != null ? ObterDestinoOmbreira(ombreira) :
+            antebraco != null ? ObterDestinoAntebraco(antebraco) :
+            direita ? maoDireita : maoEsquerda;
         SkinnedMeshRenderer rendererDestino = direita ? rendererMaoDireita : rendererMaoEsquerda;
-        EquiparManoplas luvaAtual = direita ? luvaDireita : luvaEsquerda;
+        EquiparManoplas luvaAtual = ObterEquipamentoCorrespondente(novaLuva);
 
         if (maoDestino == null)
             maoDestino = novaLuva.TransformMaoConfigurada;
@@ -200,10 +351,25 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
             return false;
         }
 
-        if (!novaLuva.EquiparNaMao(maoDestino, rendererDestino))
+        if (!novaLuva.EquiparNaMao(maoDestino, antebraco != null || ombreira != null || perna != null ? null : rendererDestino))
             return false;
 
-        if (direita)
+        if (perna != null)
+        {
+            if (direita) pernaDireita = perna;
+            else pernaEsquerda = perna;
+        }
+        else if (ombreira != null)
+        {
+            if (direita) ombreiraDireita = ombreira;
+            else ombreiraEsquerda = ombreira;
+        }
+        else if (antebraco != null)
+        {
+            if (direita) antebracoDireito = antebraco;
+            else antebracoEsquerdo = antebraco;
+        }
+        else if (direita)
             luvaDireita = novaLuva;
         else
             luvaEsquerda = novaLuva;
@@ -219,12 +385,19 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
     internal void NotificarPeitoralDestruido(EquiparPeitoral peitoral)
     {
         if (peitoralAtual == peitoral) peitoralAtual = null;
+        if (saiaAtual == peitoral) saiaAtual = null;
     }
 
     internal void NotificarManoplaDestruida(EquiparManoplas luva)
     {
         if (luvaDireita == luva) luvaDireita = null;
         if (luvaEsquerda == luva) luvaEsquerda = null;
+        if (antebracoDireito == luva) antebracoDireito = null;
+        if (antebracoEsquerdo == luva) antebracoEsquerdo = null;
+        if (ombreiraDireita == luva) ombreiraDireita = null;
+        if (ombreiraEsquerda == luva) ombreiraEsquerda = null;
+        if (pernaDireita == luva) pernaDireita = null;
+        if (pernaEsquerda == luva) pernaEsquerda = null;
     }
 
     public bool Desequipar(LadoMaoEquipamento lado)
@@ -358,14 +531,15 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
             return false;
 
         ResolverReferencias();
-        Transform corpoDestino = corpoAvatar != null ? corpoAvatar : novoPeitoral.CorpoConfigurado;
+        Transform corpoDestino = ObterDestinoPeitoral(novoPeitoral);
+        ref EquiparPeitoral slot = ref (novoPeitoral is EquiparSaia ? ref saiaAtual : ref peitoralAtual);
         if (!novoPeitoral.PodeEquiparNoCorpo(corpoDestino))
             return false;
 
-        if (peitoralAtual == novoPeitoral)
+        if (slot == novoPeitoral)
         {
             if (novoPeitoral.JaEquipado) return true;
-            peitoralAtual = null;
+            slot = null;
         }
 
         if (!restaurandoSave && !novoPeitoral.AtendeRestricao(GetComponent<StatusPlayer>()))
@@ -392,7 +566,7 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
             return false;
         }
 
-        if (peitoralAtual != null && !TentarGuardarPeitoralAtual(peitoralAtual, corpoDestino))
+        if (slot != null && !TentarGuardarPeitoralAtual(slot, corpoDestino))
         {
             if (slotOrigem != null && slotOrigem.RestaurarItemSalvoNoSlot(grabNovo, false))
                 slotOrigem.FinalizarRestauracaoDoSave();
@@ -402,27 +576,33 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
         if (!novoPeitoral.EquiparNoCorpo(corpoDestino))
             return false;
 
-        peitoralAtual = novoPeitoral;
+        slot = novoPeitoral;
         return true;
     }
 
     public bool DesequiparPeitoral()
+        => DesequiparProtecaoCorpo(ref peitoralAtual);
+
+    public bool DesequiparSaia()
+        => DesequiparProtecaoCorpo(ref saiaAtual);
+
+    private bool DesequiparProtecaoCorpo(ref EquiparPeitoral slot)
     {
         if (trocandoPeitoral) return false;
         trocandoPeitoral = true;
-        try { ResolverReferencias(); return DesequiparPeitoralInterno(); }
+        try { ResolverReferencias(); return DesequiparProtecaoCorpoInterno(ref slot); }
         finally { trocandoPeitoral = false; }
     }
 
-    private bool DesequiparPeitoralInterno()
+    private bool DesequiparProtecaoCorpoInterno(ref EquiparPeitoral slot)
     {
-        if (peitoralAtual == null)
+        if (slot == null)
             return true;
 
-        if (!TentarGuardarPeitoralAtual(peitoralAtual, corpoAvatar))
+        if (!TentarGuardarPeitoralAtual(slot, ObterDestinoPeitoral(slot)))
             return false;
 
-        peitoralAtual = null;
+        slot = null;
         return true;
     }
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -761,7 +761,7 @@ public class EquiparManoplas : MonoBehaviour
 
     private void EsconderMaoSeConfigurado()
     {
-        if (!jaEquipado || !esconderMaoAoEquipar)
+        if (!jaEquipado || !esconderMaoAoEquipar || this is EquiparAntebraco || this is EquiparOmbreiras || this is EquiparPernas)
             return;
 
         if (!partesMaoCacheProntas)
@@ -1072,7 +1072,7 @@ public class EquiparManoplas : MonoBehaviour
         var equipamentos = jogador.GetComponent<GerenciadorEquipamentosPlayer>();
         EquiparManoplas atual = null;
         if (equipamentos != null)
-            atual = ladoMao == LadoMaoEquipamento.Esquerda ? equipamentos.LuvaEsquerda : equipamentos.LuvaDireita;
+            atual = equipamentos.ObterEquipamentoCorrespondente(this);
         int bonusRemovidoNaTroca = atual != null && atual != this && atual.JaEquipado &&
             atual.gameObject.activeInHierarchy ? atual.ObterValor(atributoRestricao) : 0;
         return Espada.AtendeRestricaoAtributo(Espada.ObterAtributoTotal(jogador, atributoRestricao),
@@ -1157,8 +1157,7 @@ public class EquiparManoplas : MonoBehaviour
         var gerenciador = GetComponentInParent<GerenciadorEquipamentosPlayer>();
         if (gerenciador == null) gerenciador = GerenciadorEquipamentosPlayer.Instancia;
         if (gerenciador == null) return null;
-        EquiparManoplas atual = candidata.LadoMao == LadoMaoEquipamento.Esquerda ?
-            gerenciador.LuvaEsquerda : gerenciador.LuvaDireita;
+        EquiparManoplas atual = gerenciador.ObterEquipamentoCorrespondente(candidata);
         // Mao sem equipamento: compara com zero. Nao soma a outra mao nem o valor base do player.
         if (atual == null || !atual.JaEquipado)
         {

@@ -246,6 +246,7 @@ public class CogumeloIA : MonoBehaviour, IDano
 
     private void Start()
     {
+        ProtecaoContraQueda.Instalar(gameObject, rb, () => Morto);
         if (morto || !gerarPontosAutomaticamente)
             return;
 

@@ -51,7 +51,11 @@ public class RaposaIA : MonoBehaviour, IDano
         AtualizarUIVida();
     }
 
-    protected void Start() => IniciarComportamento();
+    protected void Start()
+    {
+        IniciarComportamento();
+        ProtecaoContraQueda.Instalar(gameObject, rb, () => Morto);
+    }
 
     protected void OnDisable()
     {

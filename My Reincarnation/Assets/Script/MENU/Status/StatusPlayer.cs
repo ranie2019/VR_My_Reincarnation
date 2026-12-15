@@ -124,6 +124,9 @@ public class StatusPlayer : MonoBehaviour
 
     private void Start()
     {
+        if (TryGetComponent<CharacterController>(out _))
+            ProtecaoContraQueda.Instalar(gameObject, estaMorto: () => playerMorto);
+
         GarantirCarteiraRein();
         SincronizarVidaAtualReal();
     }
@@ -1046,9 +1049,14 @@ public class StatusPlayer : MonoBehaviour
     private int ObterBonusPeitoral(TipoAtributoManopla atributo)
     {
         var equipamentos = GetComponent<GerenciadorEquipamentosPlayer>();
-        var peitoral = equipamentos != null ? equipamentos.PeitoralAtual : null;
-        if (peitoral == null || !peitoral.JaEquipado || !peitoral.gameObject.activeInHierarchy) return 0;
-        return peitoral.ObterValor(atributo);
+        if (equipamentos == null) return 0;
+        return SaturarAtributo((long)ObterBonusProtecaoCorpo(equipamentos.PeitoralAtual, atributo) +
+            ObterBonusProtecaoCorpo(equipamentos.SaiaAtual, atributo));
+    }
+
+    private static int ObterBonusProtecaoCorpo(EquiparPeitoral item, TipoAtributoManopla atributo)
+    {
+        return item != null && item.JaEquipado && item.gameObject.activeInHierarchy ? item.ObterValor(atributo) : 0;
     }
 
     private int ObterBonusManoplas(TipoAtributoManopla atributo)
@@ -1057,7 +1065,13 @@ public class StatusPlayer : MonoBehaviour
         if (equipamentos == null) return 0;
         return SaturarAtributo((long)ObterBonusManopla(equipamentos.LuvaDireita, atributo) +
             (equipamentos.LuvaEsquerda != equipamentos.LuvaDireita ?
-                ObterBonusManopla(equipamentos.LuvaEsquerda, atributo) : 0));
+                ObterBonusManopla(equipamentos.LuvaEsquerda, atributo) : 0) +
+            ObterBonusManopla(equipamentos.AntebracoDireito, atributo) +
+            ObterBonusManopla(equipamentos.AntebracoEsquerdo, atributo) +
+            ObterBonusManopla(equipamentos.OmbreiraDireita, atributo) +
+            ObterBonusManopla(equipamentos.OmbreiraEsquerda, atributo) +
+            ObterBonusManopla(equipamentos.PernaDireita, atributo) +
+            ObterBonusManopla(equipamentos.PernaEsquerda, atributo));
     }
 
     private static int ObterBonusManopla(EquiparManoplas luva, TipoAtributoManopla atributo)

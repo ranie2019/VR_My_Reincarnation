@@ -161,7 +161,16 @@ public class AvatarVRIKController : MonoBehaviour
     private Transform raizXR;
     public bool animarPassosVR;
     [Range(0.3f, 1f)] public float larguraBasePassosVR = 1f;
+    [Tooltip("Fração da largura em repouso usada durante a caminhada.")]
+    [Range(0.5f, 1f)] public float larguraAoAndarVR = 1f;
     private PassosAvatarVR passos;
+    internal Transform CanelaEsquerda { get; private set; }
+    internal Transform CanelaDireita { get; private set; }
+    internal Transform Quadril { get; private set; }
+    [SerializeField] private GameObject modeloArmaduraVestida;
+    [SerializeField] private GameObject modeloAvatarReferencia;
+    internal GameObject ModeloArmaduraVestida => modeloArmaduraVestida;
+    internal GameObject ModeloAvatarReferencia => modeloAvatarReferencia;
     private Vector3 olhosLocaisDoModelo;
     private Quaternion rotacaoInicialCabecaNoModelo = Quaternion.identity;
 
@@ -169,17 +178,28 @@ public class AvatarVRIKController : MonoBehaviour
     {
         if (usarIKBracoCorpoInteiro)
             ConfigurarRigCorpoInteiro();
-        if (usarIKBracoCorpoInteiro && animarPassosVR && corpoAvatar != null)
+        if (usarIKBracoCorpoInteiro && corpoAvatar != null)
         {
             Transform ce = ProcurarFilhoPorNome(corpoAvatar, "Coxa E", "LeftUpLeg");
             Transform cd = ProcurarFilhoPorNome(corpoAvatar, "Coxa D", "RightUpLeg");
+            if (ce != null && cd != null)
+            {
+                for (Transform ancestral = ce.parent; ancestral != null && ancestral != corpoAvatar; ancestral = ancestral.parent)
+                {
+                    if (!cd.IsChildOf(ancestral)) continue;
+                    Quadril = ancestral;
+                    break;
+                }
+            }
             Transform je = ProcurarFilhoPorNome(ce, "Canela E", "LeftLeg");
             Transform jd = ProcurarFilhoPorNome(cd, "Canela D", "RightLeg");
+            CanelaEsquerda = je;
+            CanelaDireita = jd;
             Transform pe = ProcurarFilhoPorNome(je, "Pe E", "LeftFoot");
             Transform pd = ProcurarFilhoPorNome(jd, "Pe D", "RightFoot");
-            if (pe != null && pd != null)
-                passos = new PassosAvatarVR(corpoAvatar, ce, je, pe, cd, jd, pd, larguraBasePassosVR);
-            else
+            if (animarPassosVR && pe != null && pd != null)
+                passos = new PassosAvatarVR(corpoAvatar, ce, je, pe, cd, jd, pd, larguraBasePassosVR, larguraAoAndarVR);
+            else if (animarPassosVR)
                 Debug.LogWarning("Passos VR: confira os ossos de coxa, canela e pé dos dois lados.", this);
         }
         CapturarPosicaoInicialCameraOffset();

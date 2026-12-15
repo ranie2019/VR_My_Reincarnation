@@ -174,6 +174,7 @@ public class EsperitoDeFogoIA : MonoBehaviour, IDano
 
     protected void Start()
     {
+        ProtecaoContraQueda.Instalar(gameObject, corpo, () => Morto);
         vidaAtual = vidaMaxima;
         AtualizarBarraVida();
 

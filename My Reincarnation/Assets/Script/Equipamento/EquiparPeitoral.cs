@@ -136,7 +136,7 @@ public class EquiparPeitoral : MonoBehaviour
 
     private void AtualizarVisibilidadeCorpo()
     {
-        if (!jaEquipado || !esconderCorpoAoEquipar)
+        if (!jaEquipado || !esconderCorpoAoEquipar || this is EquiparSaia)
         { RestaurarVisibilidadeCorpo(); return; }
         if ((renderersCorpoAvatar == null || renderersCorpoAvatar.Length == 0) && corpoAvatar != null)
         {
@@ -488,7 +488,7 @@ public class EquiparPeitoral : MonoBehaviour
         if (jogador == null) return false;
 
         var equipamentos = jogador.GetComponent<GerenciadorEquipamentosPlayer>();
-        var peitoralAtual = equipamentos != null ? equipamentos.PeitoralAtual : null;
+        var peitoralAtual = equipamentos != null ? equipamentos.ObterPeitoralCorrespondente(this) : null;
         int bonusRemovidoNaTroca = peitoralAtual != null && peitoralAtual.JaEquipado &&
             peitoralAtual.gameObject.activeInHierarchy ? peitoralAtual.ObterValor(atributoRestricao) : 0;
         return Espada.AtendeRestricaoAtributo(Espada.ObterAtributoTotal(jogador, atributoRestricao),
@@ -838,7 +838,7 @@ public class EquiparPeitoral : MonoBehaviour
         var gerenciador = GetComponentInParent<GerenciadorEquipamentosPlayer>();
         if (gerenciador == null) gerenciador = GerenciadorEquipamentosPlayer.Instancia;
         if (gerenciador == null) return null;
-        EquiparPeitoral atual = gerenciador.PeitoralAtual;
+        EquiparPeitoral atual = gerenciador.ObterPeitoralCorrespondente(this);
         // Sem peitoral equipado compara com zero, sem somar outros equipamentos ou atributos base.
         if (atual == null || !atual.JaEquipado)
         {

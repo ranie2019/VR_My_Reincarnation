@@ -198,7 +198,7 @@ public sealed class EquiparElmoEditor : Editor
     }
 }
 
-[CustomEditor(typeof(EquiparPeitoral))]
+[CustomEditor(typeof(EquiparPeitoral), true)]
 [CanEditMultipleObjects]
 public sealed class EquiparPeitoralEditor : Editor
 {
@@ -222,7 +222,7 @@ public sealed class EquiparPeitoralEditor : Editor
     }
 }
 
-[CustomEditor(typeof(EquiparManoplas))]
+[CustomEditor(typeof(EquiparManoplas), true)]
 [CanEditMultipleObjects]
 public sealed class EquiparManoplasEditor : Editor
 {
