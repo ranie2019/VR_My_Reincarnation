@@ -832,6 +832,7 @@ public class SlotInventario : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
         item.gameObject.SetActive(true);
 
         ParentarItemNoSlot(item);
+        PosicionarItemNoPontoDoSlot(item.transform);
 
         ReaplicarEscalaBaseRestauradaDoSave(item, estado);
 
@@ -1156,24 +1157,32 @@ public class SlotInventario : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
         Physics.SyncTransforms();
     }
 
+    // Uma retirada manual pode terminar com o item vestido ou em outro slot
+    // antes do fim da selecao XR. A rotina antiga nao deve mais mover a peca.
+    private static bool ContinuaSolto(XRGrabInteractable item)
+    {
+        return item != null && !EstadoItemInventario.EstaNoInventario(item) &&
+            string.IsNullOrEmpty(GerenciadorEquipamentosPlayer.IdentificarPosicaoVestida(item.gameObject));
+    }
+
     private IEnumerator RestaurarEscalaOriginalNoProximoFrame(XRGrabInteractable item)
     {
         yield return null;
 
-        if (item == null)
+        if (!ContinuaSolto(item))
             yield break;
 
         RestaurarEscalaEParentParaMundo(item);
 
         yield return new WaitForFixedUpdate();
 
-        if (item != null)
+        if (ContinuaSolto(item))
             RestaurarEscalaEParentParaMundo(item);
 
-        while (item != null && item.isSelected)
+        while (ContinuaSolto(item) && item.isSelected)
             yield return null;
 
-        if (item != null)
+        if (ContinuaSolto(item))
             RestaurarEscalaEParentParaMundo(item);
     }
 
@@ -1181,14 +1190,14 @@ public class SlotInventario : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
     {
         yield return null;
 
-        while (item != null && item.isSelected)
+        while (ContinuaSolto(item) && item.isSelected)
             yield return null;
 
         if (item == null)
             yield break;
 
         yield return new WaitForFixedUpdate();
-        RestaurarFisicaDoItem(item);
+        if (ContinuaSolto(item)) RestaurarFisicaDoItem(item);
     }
 
     private void RestaurarFisicaDoItem(XRGrabInteractable item)
@@ -1447,7 +1456,7 @@ public class SlotInventario : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
         return item != null && itemGuardado == item && TopoDaPilha() == item;
     }
 
-    public bool RetirarItemParaEquipamento(XRGrabInteractable item) => RetirarTopoParaMundo(item, true);
+    public bool RetirarItemParaEquipamento(XRGrabInteractable item) => RetirarTopoParaMundo(item, false);
 
     internal bool RetirarTopoParaMundo(XRGrabInteractable item, bool aguardarXR)
     {
@@ -1625,6 +1634,14 @@ public class SlotInventario : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
              string.Equals(nomeItemAtual, ObterNomeItem(item)));
     }
 
+    internal bool PodeReceberTroca(XRGrabInteractable anterior, XRGrabInteractable saindo)
+    {
+        if (anterior == null || pilhaItens.Contains(anterior)) return false;
+        int restantes = pilhaItens.Count - (saindo != null && TopoDaPilha() == saindo ? 1 : 0);
+        return restantes < limiteStack && (restantes == 0 ||
+            string.IsNullOrWhiteSpace(nomeItemAtual) || nomeItemAtual == ObterNomeItem(anterior));
+    }
+
     public bool RestaurarItemSalvoNoSlot(XRGrabInteractable item, bool esconderNaPilha)
     {
         if (item == null || pilhaItens.Count >= limiteStack)
@@ -1638,6 +1655,9 @@ public class SlotInventario : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
             return false;
         }
 
+        // A troca ocorre antes do LateUpdate. Capture a malha solta visivel
+        // e deixe o slot controlar a visibilidade a partir deste ponto.
+        item.GetComponent<VisualArmaduraVestida>()?.PrepararVisualSolto();
         SalvarEstadoOriginalSeNecessario(item);
         itensRestauradosDoSave.Add(item);
         escalasVisuaisInventario.Remove(item);

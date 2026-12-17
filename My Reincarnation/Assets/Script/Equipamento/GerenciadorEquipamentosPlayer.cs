@@ -338,6 +338,9 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
             return false;
         }
 
+        var rendererAnterior = luvaAtual != null ? luvaAtual.RendererMao : null;
+        if (!HaEspacoParaTroca(luvaAtual, slotOrigem, grabNova)) return false;
+
         if (slotOrigem != null && !slotOrigem.RetirarItemParaEquipamento(grabNova))
         {
             Debug.LogWarning("[GerenciadorEquipamentosPlayer] Não foi possível retirar a luva do inventário.", novaLuva);
@@ -352,7 +355,10 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
         }
 
         if (!novaLuva.EquiparNaMao(maoDestino, antebraco != null || ombreira != null || perna != null ? null : rendererDestino))
+        {
+            ReverterTroca(luvaAtual, slotOrigem, grabNova, () => luvaAtual.EquiparNaMao(maoDestino, rendererAnterior));
             return false;
+        }
 
         if (perna != null)
         {
@@ -451,6 +457,8 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
             return false;
         }
 
+        if (!HaEspacoParaTroca(elmoAtual, slotOrigem, grabNovo)) return false;
+
         if (slotOrigem != null && !slotOrigem.RetirarItemParaEquipamento(grabNovo))
         {
             Debug.LogWarning("[GerenciadorEquipamentosPlayer] Não foi possível retirar o elmo do inventário.", novoElmo);
@@ -465,7 +473,10 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
         }
 
         if (!novoElmo.EquiparNaCabeca(cabecaDestino))
+        {
+            ReverterTroca(elmoAtual, slotOrigem, grabNovo, () => elmoAtual.EquiparNaCabeca(cabecaDestino));
             return false;
+        }
 
         elmoAtual = novoElmo;
         return true;
@@ -560,6 +571,9 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
             return false;
         }
 
+        var anterior = slot;
+        if (!HaEspacoParaTroca(anterior, slotOrigem, grabNovo)) return false;
+
         if (slotOrigem != null && !slotOrigem.RetirarItemParaEquipamento(grabNovo))
         {
             Debug.LogWarning("[GerenciadorEquipamentosPlayer] Não foi possível retirar o peitoral do inventário.", novoPeitoral);
@@ -574,7 +588,10 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
         }
 
         if (!novoPeitoral.EquiparNoCorpo(corpoDestino))
+        {
+            ReverterTroca(anterior, slotOrigem, grabNovo, () => anterior.EquiparNoCorpo(corpoDestino));
             return false;
+        }
 
         slot = novoPeitoral;
         return true;
@@ -671,6 +688,32 @@ public class GerenciadorEquipamentosPlayer : MonoBehaviour
 
         Debug.LogWarning("[GerenciadorEquipamentosPlayer] Inventário sem espaço para guardar a luva antiga.", luva);
         return false;
+    }
+
+    private bool HaEspacoParaTroca(Component anterior, SlotInventario origem, XRGrabInteractable novo)
+    {
+        if (anterior == null) return true;
+        if (inventario == null) return false;
+        var grab = anterior.GetComponent<XRGrabInteractable>();
+        foreach (var destino in inventario.ObterSlotsParaSave())
+            if (destino != null && destino.PodeReceberTroca(grab, destino == origem ? novo : null))
+                return true;
+        return false;
+    }
+
+    private static void ReverterTroca(Component anterior, SlotInventario origem,
+        XRGrabInteractable novo, System.Func<bool> reequipar)
+    {
+        if (anterior != null)
+        {
+            var destino = anterior.GetComponent<EstadoItemInventario>()?.slotAtual;
+            if (destino == null || !destino.RetirarItemParaEquipamento(anterior.GetComponent<XRGrabInteractable>()) ||
+                !reequipar())
+                Debug.LogError("Falha ao restaurar a armadura anterior.", anterior);
+        }
+        if (origem == null) return;
+        if (origem.RestaurarItemSalvoNoSlot(novo, false)) origem.FinalizarRestauracaoDoSave();
+        else Debug.LogError("Falha ao devolver a armadura ao slot original.", novo);
     }
 
     private void ResolverReferencias()

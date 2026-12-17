@@ -74,10 +74,14 @@ public sealed class VisualArmaduraVestida : MonoBehaviour
         meshSoltaEstavaVisivel = visualSolto.enabled;
         visualSolto.enabled = false;
         AtualizarAjusteManual();
+        // O inventario pode ter ocultado os renderers dos filhos inativos.
+        visualVestido.enabled = true;
         visualVestido.gameObject.SetActive(true);
     }
 
-    private void OnDisable()
+    private void OnDisable() => PrepararVisualSolto();
+
+    internal void PrepararVisualSolto()
     {
         RestaurarVisualSolto();
         equipado = false;

@@ -708,6 +708,38 @@ public class SaveManager : MonoBehaviour
         catch (Exception) { return false; }
     }
 
+    // A cena antiga tinha dois exemplares por tipo. Usamos um como suporte
+    // para o primeiro registro e recriamos o outro a partir do prefab salvo.
+    // As luvas mantem ambos os IDs individuais. Apenas a couraca precisa trocar
+    // de ID, pois o ID antigo agora identifica a saia na Cena Principal.
+    private void MigrarParArmadura(SaveData data, List<ItemPersistente> existentes,
+        string tipo, string antigo, string segundo, string atual, bool colisao = false)
+    {
+        var registros = data.objetosCena.FindAll(o => o != null && o.prefabItemId == tipo);
+        if (registros.Count != 2 || !registros.Exists(o => o.instanciaId == segundo)) return;
+        var registro = registros.Find(o => o.instanciaId == antigo);
+        if (registro == null || registro.objectId != PrefixoObjetoItemPersistente + antigo) return;
+        var estado = LerEstadoItemCena(registro);
+        if (estado == null || estado.itemId != tipo || estado.instanciaId != antigo ||
+            estado.origemCenaId != antigo) return;
+
+        var alvos = existentes.FindAll(i => i != null && i.CorrespondeAoItemId(tipo));
+        if (alvos.Count != 1 || alvos[0].OrigemCenaId != atual ||
+            alvos[0].ObterInstanciaIdSemGerar() != atual) return;
+        var reservados = ObterIdsReservadosParaCargaCena(data.objetosCena,
+            ExtrairInstanciaIdsInventario(data.inventario));
+        if (reservados.Contains(atual) || data.itensRemovidosPermanentemente?.Contains(atual) == true)
+            throw new InvalidDataException("Origem de armadura ja reservada: " + atual);
+
+        estado.origemCenaId = atual;
+        if (colisao)
+        {
+            registro.objectId = PrefixoObjetoItemPersistente + atual;
+            registro.instanciaId = estado.instanciaId = atual;
+        }
+        registro.estadoJson = JsonUtility.ToJson(estado);
+    }
+
     private void ValidarAplicacao(SaveData data)
     {
         if (data.cogumelosPendentes != null && data.cogumelosPendentes.Count > 0)
@@ -734,6 +766,12 @@ public class SaveManager : MonoBehaviour
         var registrados = CriarMapaObjetosRegistrados();
         MigrarIdPlayerDaCena(data.objetosCena, registrados);
         var existentes = ObterItensPersistentesSoltosCena();
+        MigrarParArmadura(data, existentes, "b74e16d647737674f9a5d1af2ed32072",
+            "ef8e70b60ef646d2ab654c96251cc918", "50a3a8a98a024631903b47c0b696088e", "bc65dbebf45d46eb9f4a5f28c10719ca", true);
+        MigrarParArmadura(data, existentes, "a3c15a5214d630d4988e68341631da91",
+            "6f424fef537c4f8ea77a7f5725fa1d5b", "c07153c975084ae59981a25d286e9263", "aae018deb42b436db3a51c4146c82d06");
+        MigrarParArmadura(data, existentes, "90ca11429a613e54ea0d16c6c5e6ddb3",
+            "3f1a6a077cf84bfa8b0ac5d26b793ee4", "42516f8aaf1c48e98c8de94be53766c8", "0460ceb5a1a84e3aa9cad6d0f6ca5e3e");
         var idsReservados = ObterIdsReservadosParaCargaCena(data.objetosCena, ExtrairInstanciaIdsInventario(data.inventario));
         var usados = new HashSet<ItemPersistente>();
         var database = ItemDatabaseLocal.Instancia != null ? ItemDatabaseLocal.Instancia : FindFirstObjectByType<ItemDatabaseLocal>();
@@ -788,6 +826,8 @@ public class SaveManager : MonoBehaviour
         preservar = false;
         var item = EncontrarItemSoltoPorOrigem(existentes, estado.origemCenaId, estado.itemId, usados) ??
             EncontrarItemSoltoPorInstancia(existentes, estado.instanciaId, usados);
+        if (item != null && !item.CorrespondeAoItemId(estado.itemId))
+            throw new InvalidDataException("ID de cena pertence a outro tipo: " + registro.objectId);
         if (item != null) return item;
 
         bool semOrigem = string.IsNullOrEmpty(estado.origemCenaId);
