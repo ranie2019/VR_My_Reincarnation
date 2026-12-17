@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -14,6 +13,7 @@ public class FadeCanvasOnOverlap : MonoBehaviour
     [Serializable] public class ValueChangeEvent : UnityEvent<float> { }
     // Updates when the position of the head changes
     public ValueChangeEvent OnValueChange = new ValueChangeEvent();
+    private readonly Collider[] overlapBuffer = new Collider[16];
 
     private void Update()
     {
@@ -22,43 +22,22 @@ public class FadeCanvasOnOverlap : MonoBehaviour
 
     private void CheckOverlap()
     {
-        Collider[] results = Physics.OverlapSphere(transform.position, checkDistance, overlapMask, QueryTriggerInteraction.Ignore);
+        Vector3 position = transform.position;
+        Collider[] results = overlapBuffer;
+        int count = Physics.OverlapSphereNonAlloc(position, checkDistance, results, overlapMask, QueryTriggerInteraction.Ignore);
+        // A full buffer may omit the closest collider in a dense area.
+        if (count == results.Length)
+        {
+            results = Physics.OverlapSphere(position, checkDistance, overlapMask, QueryTriggerInteraction.Ignore);
+            count = results.Length;
+        }
 
-        // Get bounds of each, find the nearest
-        List<Vector3> bounds = GetColliderBounds(results);
-        float closest = FindClosestPoint(bounds);
+        float closestSquared = float.MaxValue;
+        for (int i = 0; i < count; i++)
+            closestSquared = Mathf.Min(closestSquared, results[i].bounds.SqrDistance(position));
 
-        // What's the percentage of the overlapping object?
-        float percentage = Mathf.InverseLerp(checkDistance / 2.0f, 0.0f, closest);
+        float percentage = Mathf.InverseLerp(checkDistance / 2.0f, 0.0f, Mathf.Sqrt(closestSquared));
         OnValueChange.Invoke(percentage);
-    }
-
-    private List<Vector3> GetColliderBounds(Collider[] colliders)
-    {
-        List<Vector3> allBounds = new List<Vector3>();
-
-        foreach (Collider collider in colliders)
-        {
-            Bounds bounds = collider.bounds;
-            allBounds.Add(bounds.ClosestPoint(transform.position));
-        }
-
-        return allBounds;
-    }
-
-    private float FindClosestPoint(List<Vector3> closestPoints)
-    {
-        float smallestDistance = float.MaxValue;
-
-        foreach (Vector3 point in closestPoints)
-        {
-            float distance = (transform.position - point).magnitude;
-
-            if (distance < smallestDistance)
-                smallestDistance = distance;
-        }
-
-        return smallestDistance;
     }
 
     private void OnDrawGizmos()

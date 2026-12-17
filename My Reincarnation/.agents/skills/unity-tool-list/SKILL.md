@@ -1,6 +1,6 @@
 ---
 name: unity-tool-list
-description: List all Unity-MCP tools registered in the connected Unity Editor instance, hidden ones included (each with `Visible`). Optional regex filter matches against tool name, description, and argument names/descriptions. Use the `includeDescription` / `includeInputs` toggles to control the response size.
+description: List all Unity-MCP tools registered in the connected Unity Editor instance, hidden ones included (each with `Visible`). Optional regex filter matches against tool name, description, and argument names/descriptions. Use the `includeDescription` / `includeInputs` / `includeHints` toggles to control the response size.
 metadata:
   generated-by: unity-mcp
   ai-game-dev: exclude
@@ -15,6 +15,7 @@ List all Unity-MCP tools registered in the connected Unity Editor instance. Opti
 - `regexSearch` (optional) — case-insensitive regex with a 200ms execution-timeout guard. Invalid regex throws an `ArgumentException`. Matches name → description → input names → input descriptions.
 - `includeDescription` (default `false`) — populate each tool's `Description` field.
 - `includeInputs` (default `None`) — one of `None`, `Inputs` (names only), `InputsWithDescription` (names + descriptions).
+- `includeHints` (default `false`) — populate each tool's MCP behaviour hints `ReadOnlyHint` / `DestructiveHint` (null when the tool does not declare one).
 
 ## Behavior
 
@@ -27,7 +28,8 @@ Iterates `UnityMcpPluginEditor.Instance.Tools.GetAllTools()`, evaluates the filt
 {
   "regexSearch": "string_value",
   "includeDescription": false,
-  "includeInputs": "string_value"
+  "includeInputs": "string_value",
+  "includeHints": false
 }
 '@)
 unity-mcp-cli.cmd run-tool unity-tool-list --input-file args.json
@@ -43,6 +45,7 @@ unity-mcp-cli.cmd run-tool unity-tool-list --input-file args.json
 | `regexSearch` | `string` | No | Regex pattern to filter tools. Matches against tool name, description, and argument names and descriptions. |
 | `includeDescription` | `boolean` | No | Include tool descriptions in the result. Default: false |
 | `includeInputs` | `string` | No | Include input arguments in the result. Default: None |
+| `includeHints` | `boolean` | No | Include each tool's MCP behaviour hints (ReadOnlyHint, DestructiveHint) in the result. Default: false |
 
 ### Input JSON Schema
 
@@ -63,6 +66,9 @@ unity-mcp-cli.cmd run-tool unity-tool-list --input-file args.json
         "Inputs",
         "InputsWithDescription"
       ]
+    },
+    "includeHints": {
+      "type": "boolean"
     }
   }
 }

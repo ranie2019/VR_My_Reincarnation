@@ -502,13 +502,15 @@ public class Machado : MonoBehaviour
             bloqueio.aguardandoChecagemSaida = true;
     }
 
+    private readonly List<Collider> collidersMachadoParaSeparacao = new List<Collider>();
+
     private void AtualizarBloqueiosArvoresPorSeparacaoReal()
     {
         if (arvoresBloqueadasAteSairRealmente.Count == 0)
             return;
 
         idsArvoresParaDesbloquear.Clear();
-        Collider[] collidersMachado = GetComponentsInChildren<Collider>(true);
+        GetComponentsInChildren(true, collidersMachadoParaSeparacao);
 
         foreach (KeyValuePair<int, BloqueioArvore> par in bloqueiosArvores)
         {
@@ -521,7 +523,7 @@ public class Machado : MonoBehaviour
                 continue;
             }
 
-            if (ExisteSobreposicaoRealComArvore(collidersMachado, bloqueio))
+            if (ExisteSobreposicaoRealComArvore(bloqueio))
             {
                 bloqueio.fixedUpdatesFora = 0;
                 bloqueio.aguardandoChecagemSaida = false;
@@ -539,9 +541,9 @@ public class Machado : MonoBehaviour
             DesbloquearArvore(idsArvoresParaDesbloquear[i]);
     }
 
-    private bool ExisteSobreposicaoRealComArvore(Collider[] collidersMachado, BloqueioArvore bloqueio)
+    private bool ExisteSobreposicaoRealComArvore(BloqueioArvore bloqueio)
     {
-        if (collidersMachado == null || bloqueio == null || bloqueio.arvore == null)
+        if (bloqueio == null || bloqueio.arvore == null)
             return false;
 
         if (bloqueio.collidersArvore == null || bloqueio.collidersArvore.Length == 0)
@@ -551,9 +553,9 @@ public class Machado : MonoBehaviour
         if (collidersArvore == null || collidersArvore.Length == 0)
             return false;
 
-        for (int i = 0; i < collidersMachado.Length; i++)
+        for (int i = 0; i < collidersMachadoParaSeparacao.Count; i++)
         {
-            Collider colliderMachado = collidersMachado[i];
+            Collider colliderMachado = collidersMachadoParaSeparacao[i];
             if (!ColliderValidoParaSeparacao(colliderMachado))
                 continue;
 

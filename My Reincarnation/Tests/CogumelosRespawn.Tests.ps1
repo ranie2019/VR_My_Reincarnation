@@ -46,7 +46,11 @@ namespace UnityEngine {
  public class Coroutine {public MonoBehaviour owner;public IEnumerator routine;public double due;public bool alive=true;}
  public class MonoBehaviour:Component {
   public bool enabled=true;public bool isActiveAndEnabled=>enabled&&gameObject.activeInHierarchy;
-  public static T[] FindObjectsByType<T>(FindObjectsInactive inactive,FindObjectsSortMode order) where T:class=>GameObject.all.Where(g=>!g.asset).SelectMany(g=>g.components).OfType<T>().ToArray();
+  public static int mushroomSearches;
+  public static T[] FindObjectsByType<T>(FindObjectsInactive inactive,FindObjectsSortMode order) where T:class {
+   if (typeof(T)==typeof(Cocumelo)) mushroomSearches++;
+   return GameObject.all.Where(g=>!g.asset).SelectMany(g=>g.components).OfType<T>().ToArray();
+  }
   public Coroutine StartCoroutine(IEnumerator e){var c=new Coroutine{owner=this,routine=e};if(Clock.Step(c))Clock.coroutines.Add(c);return c;}
   public void StopCoroutine(Coroutine c){c.alive=false;(c.routine as IDisposable)?.Dispose();}
   public void StopAllCoroutines(){foreach(var c in Clock.coroutines.Where(c=>c.owner==this).ToArray()){c.alive=false;(c.routine as IDisposable)?.Dispose();}}
@@ -89,7 +93,10 @@ public static class MushroomChecks {
   source.transform.SetParent(new GameObject("Other parent").transform,true);Update(c,m);Clock.Tick(35);Check(Clock.spawned.Count==0,"Parent change alone never triggers respawn");
   source.transform.position=new Vector3(10.99f,2,20);Update(c,m);Clock.Tick(35);Check(Clock.spawned.Count==0,"Movement below one meter does not respawn");
   source.transform.position=new Vector3(12,2,20);Update(c,m);Clock.Tick(35);Check(Clock.spawned.Count==0,"Unattended physics movement cannot trigger collection");source.transform.position=anchor;TestHooks.Pickup(c);Update(c,m);
-  source.transform.position=new Vector3(11,2,20);for(int i=0;i<20;i++)Update(c,m);Clock.Tick(29.9);Check(Clock.spawned.Count==0,"No early spawn");Clock.Tick(.1);Check(Clock.spawned.Count==1,"Exactly one replacement after thirty seconds");
+  int searches=MonoBehaviour.mushroomSearches;
+  source.transform.position=new Vector3(11,2,20);for(int i=0;i<20;i++)Update(c,m);Clock.Tick(29.9);Check(Clock.spawned.Count==0,"No early spawn");
+  Check(MonoBehaviour.mushroomSearches==searches,"Empty points do not search the scene every frame");
+  Clock.Tick(.1);Check(Clock.spawned.Count==1,"Exactly one replacement after thirty seconds");
   var first=Clock.spawned[0];var replacement=first.GetComponent<Cocumelo>();Check(Vector3.Distance(first.transform.position,new Vector3(10,2.5f,20))<.001,"Original position plus half meter");Check(first.transform.parent==folder.transform,"Existing clone folder found automatically");
   first.transform.position=new Vector3(10.99f,2,20);Update(replacement,m);Clock.Tick(35);Check(Clock.spawned.Count==1,"Settling from birth height plus sub-meter horizontal drift does not collect");first.transform.position=new Vector3(10,2.5f,20);
   Update(replacement,m);Clock.Tick(90);TestHooks.Call(m,"Update");Check(Clock.spawned.Count==1,"Available clone does not multiply");
@@ -115,6 +122,15 @@ public static class MushroomChecks {
   var current=Clock.spawned.Last().GetComponent<Cocumelo>();current.tempoRespawn=3;TestHooks.Pickup(current);current.transform.position=new Vector3(42,3.5f,25);Update(current,m);var pending=m.CapturarPontosPendentes();Check(pending.Count==1&&pending[0].espera==3,"Only a confirmed collection persists pending replacement");m.RestaurarPontosPendentes(pending);TestHooks.Call(m,"Update");Clock.Tick(3);Check(Clock.spawned.Count==previous+1,"Saved confirmed pending point resumes once");
   var final=Clock.spawned.Last().GetComponent<Cocumelo>();final.tempoRespawn=0;TestHooks.Pickup(final);final.transform.position=new Vector3(42,3.5f,25);folder.transform.SetParent(null,true);m.pastaClonesCogumelos=null;int folders=GameObject.all.Count(g=>string.Equals(g.name,"clone Cogumelo",StringComparison.OrdinalIgnoreCase));previous=Clock.spawned.Count;Update(final,m);Clock.Tick(.001);Check(Clock.spawned.Count==previous&&GameObject.all.Count(g=>string.Equals(g.name,"clone Cogumelo",StringComparison.OrdinalIgnoreCase))==folders,"Missing existing folder never creates a folder or loose clone");Check(Debug.errors.Count==1,"Missing hierarchy reports one clear error");
   var resources=new GameObject("RECURSOS");resources.transform.SetParent(nature.transform,true);
+  state.pontoCogumelo=anchor;
+  m.RestaurarPontosPendentes(new List<RespawnNatureza.EstadoPontoCogumelo>{new RespawnNatureza.EstadoPontoCogumelo{id="Mushroom_Orange",posicao=anchor,distancia=1,espera=1,altura=.5f}});
+  var beforeStart=new GameObject("Restored before Start");
+  beforeStart.Add(new ItemInventarioDados{NomeItem="Mushroom_Orange"});
+  beforeStart.Add(new Cocumelo()).RestaurarEstadoRespawn(state,false);
+  beforeStart.transform.position=anchor;
+  previous=Clock.spawned.Count;
+  TestHooks.Call(m,"Update");Clock.Tick(1);
+  Check(Clock.spawned.Count==previous&&m.CapturarPontosPendentes().Count==0,"Restored mushroom awaiting Start prevents duplicate replacement");
   foreach(var names in new[]{new[]{"Stone","Stone","Stone Clone"},new[]{"Wood","Wood","Wood Clone"},new[]{"Rocha Metalica","Metallic Rock","Metallic Rock"}}){
    var resourceGroup=new GameObject(names[1]);resourceGroup.transform.SetParent(resources.transform,true);var cloneFolder=new GameObject(names[2]);cloneFolder.transform.SetParent(resourceGroup.transform,true);
    var resourcePrefab=new GameObject(names[0]){asset=true};resourcePrefab.Add(new Respawnitem{id=names[0]});

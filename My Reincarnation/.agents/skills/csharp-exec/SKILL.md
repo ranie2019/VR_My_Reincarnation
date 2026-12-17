@@ -18,7 +18,7 @@ Compile errors point at your own lines (`snippet.cs(2,5)`).
 
 ## Result and output
 
-- The result is bounded: a string to 20000 characters, a collection to 1000 items; a result over 131072 characters as JSON comes back as the first 20000 characters of that JSON; errors to 20000 characters and 20 compile errors (a note says what was cut). Return a selection or a summary instead of everything.
+- The result comes back as an RQL value (as in rql-query): a number or text as it is, a Unity object or a class with its members, a collection as rows. It is bounded: a string to 20000 characters, a collection to 1000 items and to the first items that fit about 64 KB of text (`N results (of M)`); a result over 131072 characters as text comes back as its first 20000 characters; errors to 20000 characters and 20 compile errors (a note says what was cut). Return a selection or a summary instead of everything.
 - `Debug.Log` / `Console.WriteLine` output is not part of the result: `Debug.Log` goes to the Unity Console (read it with rql-query `console | sort sequence desc | first 10 | select logType message`).
 - Code runs on the main thread with a time budget of 30 s; `timeout` (in seconds) sets another one, at most 290 s and 10 s less than the tool timeout. An endless loop or a long `await` stops with `Execution failed (Timeout)` and the Editor carries on; runaway recursion fails with `Recursion too deep`. Code blocked inside one Unity call stops only once that call returns.
 - Threads and tasks the code starts (`new Thread`, `Task.Run`, `ThreadPool.QueueUserWorkItem`, `Task.Factory.StartNew`, `new Task`) belong to the run: once it ends (finished or timed out) they stop at their next loop iteration or call, and a warning in the Unity Console counts the ones still running. Join or await work you start. Not stopped: timers, `async void` code after its first `await`, work blocked in a wait or a Unity call (it stops once the call returns), and threads that Unity or other libraries start.
@@ -38,15 +38,12 @@ Install Unity packages with package-search / package-add and Asset Store package
 - `usings`: extra namespaces, e.g. `["MyGame.Gameplay"]`.
 - `include`: helper `.cs` files or folders (recursive) inside `<Project>/.ai-game-dev/snippets` (paths relative to it), compiled with the snippet.
 
-## Passing Unity objects as parameters
+## Parameters
 
-Parameters become the snippet's variables (or the method's arguments, in order):
+`parameters` is an RQL map of values by name, as in rql-mutate: `{go: unity.find("Player"), item: ref("GameObject#12"), n: 6, speed: 2.5, label: "x"}` (`ref()` takes a `$ref` from a query result, not a name).
 
-- `UnityEngine.GameObject` — resolves an actual GameObject from value `{"instanceID": N}`, `{"name": "..."}`, or `{"path": "..."}`.
-- `UnityEngine.Component` (or any component subtype) — resolves from `{"instanceID": N}`.
-- `AIGD.GameObjectRef` — passes a `GameObjectRef` POCO directly; call `goRef.FindGameObject()` to resolve it.
-- `AIGD.ComponentRef` — passes a `ComponentRef` POCO.
-- `AIGD.ObjectRef` — passes a base `ObjectRef` POCO.
+- **Snippet**: each becomes a variable of the type written before its name (quote the key): `{"Vector3 at": [1, 2, 3], "Color tint": "#ff8800", "float speed": 2, "int[] ids": [1, 2]}`. Without a type, it takes its value's: a Unity object's own type (`go` is a GameObject), `string`, `bool`, `int` for a whole number, `float` otherwise, an array for a list of one type (a list of 2 to 4 numbers needs its type: a vector or an array?).
+- **Full code**: values go to the method's parameters by name, converted to the declared types (`{pos: [1, 2, 3]}` for `Vector3 pos`, `{color: "red"}` for `Color color`); parameters with a default may be left out.
 
 ## How to Call
 
@@ -76,7 +73,7 @@ unity-mcp-cli.cmd run-tool csharp-exec --input-file args.json
 | `csharpCode` | `string` | Yes | C# code. Snippet: 'var go = GameObject.Find("Player");\ngo.transform.position'. Full: 'public class Script { public static int Main() { return 42; } }'. |
 | `className` | `string` | No | Full mode: the class whose static method runs (namespace-qualified or not). |
 | `methodName` | `string` | No | Full mode: the static method to run. |
-| `parameters` | `string` | No | Values for the snippet's / method's parameters by name, e.g. {go: ref("GameObject#12"), n: 6}. Leave empty if there are none. RQL: SerializedMemberList |
+| `parameters` | `string` | No | Values for the snippet's variables / the method's parameters by name, e.g. {go: unity.find("Player"), n: 6}; in a snippet, a struct's type goes before the name: {"Vector3 at": [1, 2, 3]}. Leave empty if there are none. RQL: SnippetParameters |
 | `isMethodBody` | `boolean` | No | Force snippet mode even when the code declares 'className'. |
 | `usings` | `array` | No | Extra namespaces for snippet mode, e.g. ["MyGame.Gameplay"]. |
 | `include` | `array` | No | Helper .cs files or folders (recursive) compiled with the code, relative to <Project>/.ai-game-dev/snippets. |

@@ -50,7 +50,6 @@ public class StatusPlayer : MonoBehaviour
     [SerializeField] private string[] tagsQueCausamDanoNoPlayer;
     [SerializeField] private float danoFallback = 1f;
     [SerializeField] private float intervaloEntreDanos = 0.25f;
-    [SerializeField] private bool debugDanoRecebido = true;
 
     [Header("Morte e Respawn")]
     [SerializeField] private Transform playerRoot;
@@ -165,18 +164,12 @@ public class StatusPlayer : MonoBehaviour
 
     private void OnCollisionEnter(Collision collision)
     {
-        if (collision == null)
-        {
-            LogDano("OnCollisionEnter ignorado: collision nula.");
-            return;
-        }
-
-        ProcessarContatoDeDano(collision.collider, "OnCollisionEnter");
+        if (collision != null) ProcessarContatoDeDano(collision.collider);
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        ProcessarContatoDeDano(other, "OnTriggerEnter");
+        ProcessarContatoDeDano(other);
     }
 
     public void ReceberDano(float ataqueBruto, GameObject origemDoDano)
@@ -191,39 +184,17 @@ public class StatusPlayer : MonoBehaviour
 
         SincronizarVidaAtualRealSeNecessario();
 
+        if (ataqueBruto <= 0f) return false;
         IDano fonteDano = EncontrarFonteDano(origemDoDano);
-        string nomeOrigem = origemDoDano != null ? origemDoDano.name : "<sem origem>";
-
-        if (ataqueBruto <= 0f)
-        {
-            LogDano($"Dano de '{nomeOrigem}' ignorado: ataque bruto {ataqueBruto:F3}.");
+        if (OrigemPertenceAoPlayer(origemDoDano, fonteDano) || Time.time < proximoTempoPodeReceberDano)
             return false;
-        }
-
-        if (OrigemPertenceAoPlayer(origemDoDano, fonteDano))
-        {
-            LogDano($"Dano de '{nomeOrigem}' ignorado: origem pertence ao proprio Player.");
-            return false;
-        }
-
-        if (Time.time < proximoTempoPodeReceberDano)
-        {
-            LogDano($"Dano de '{nomeOrigem}' ignorado: cooldown ate {proximoTempoPodeReceberDano:F3}.");
-            return false;
-        }
 
         float defesaCalculada = Mathf.Max(0f, (float)GetConstituicaoTotal() + GetResistenciaTotal());
         float danoFinal = ataqueBruto * (ataqueBruto / (ataqueBruto + defesaCalculada));
 
         if (danoFinal < 0.1f)
-        {
-            LogDano(
-                $"Dano de '{nomeOrigem}' zerado: IDano={(fonteDano != null ? "sim" : "nao")}, " +
-                $"bruto={ataqueBruto:F3}, defesa={defesaCalculada:F3}, final={danoFinal:F3}.");
             return false;
-        }
 
-        float vidaAntes = vidaAtualReal;
         vidaAtualReal = Mathf.Max(0f, vidaAtualReal - danoFinal);
         vidaAtual = Mathf.Clamp(Mathf.CeilToInt(vidaAtualReal), 0, GetVidaMaxima());
         proximoTempoPodeReceberDano = Time.time + intervaloEntreDanos;
@@ -236,13 +207,6 @@ public class StatusPlayer : MonoBehaviour
 
         NotificarStatusAlterado();
 
-        string tagOrigem = origemDoDano != null ? origemDoDano.tag : "<sem tag>";
-        LogDano(
-            $"origem={nomeOrigem}, tag={tagOrigem}, IDano={(fonteDano != null ? "sim" : "nao")}, " +
-            $"ataqueBruto={ataqueBruto:0.###}, defesa={defesaCalculada:0.###}, " +
-            $"danoFinal={danoFinal:0.###}, vidaAntes={vidaAntes:0.###}, " +
-            $"vidaDepois={vidaAtualReal:0.###} (compatibilidade={vidaAtual}/{vidaMaxima}).");
-
         if (vidaAtualReal <= 0f)
             Morrer();
         return true;
@@ -254,46 +218,27 @@ public class StatusPlayer : MonoBehaviour
         ReceberDano((float)ataqueBruto, null);
     }
 
-    private void ProcessarContatoDeDano(Collider outro, string evento)
+    private void ProcessarContatoDeDano(Collider outro)
     {
+        if (outro == null) return;
         if (Machado.ControlaImpacto(outro) || Picareta.ControlaImpacto(outro)) return;
-        if (outro != null && (outro.GetComponentInParent<Flecha>() != null ||
-            (outro.attachedRigidbody != null && outro.attachedRigidbody.GetComponent<Flecha>() != null)))
+        if (outro.GetComponentInParent<Flecha>() != null ||
+            (outro.attachedRigidbody != null && outro.attachedRigidbody.GetComponent<Flecha>() != null))
             return; // O impacto lancado e processado exclusivamente pela Flecha.
 
-        if (outro == null)
-        {
-            LogDano($"{evento} ignorado: collider nulo.");
-            return;
-        }
-
         if (outro.transform == transform || outro.transform.IsChildOf(transform))
-        {
-            LogDano($"{evento} de '{outro.name}' ignorado: collider pertence ao proprio Player.");
             return;
-        }
 
         IDano fonteDano = EncontrarFonteDano(outro, out GameObject objetoFonteDano);
         if (fonteDano is SlimeIA || fonteDano is GoblinIA || fonteDano is OrcIA || fonteDano is CogumeloIA || fonteDano is TopeiraIA || fonteDano is RaposaIA || fonteDano is EsperitoDeFogoIA) return; // A IA resolve o mesmo golpe com o escudo.
-        string tagCollider = outro.gameObject.tag;
-        LogDano(
-            $"{evento}: objeto='{outro.name}', tag='{tagCollider}', " +
-            $"IDano={(fonteDano != null ? "encontrado" : "nao encontrado")}.");
-
         if (!TagPodeCausarDano(outro.transform, fonteDano))
-        {
-            LogDano($"{evento} de '{outro.name}' ignorado: nenhuma tag autorizada no objeto, pai, root ou IDano.");
             return;
-        }
 
         float dano = fonteDano != null
             ? Mathf.Max(0f, fonteDano.ObterDano())
             : Mathf.Max(0f, danoFallback);
         GameObject origem = objetoFonteDano != null ? objetoFonteDano : outro.gameObject;
 
-        LogDano(
-            $"{evento} autorizado: origem='{origem.name}', tag='{origem.tag}', " +
-            $"IDano={(fonteDano != null ? "sim" : "nao, usando fallback")}, dano bruto={dano:F3}.");
         ReceberDano(dano, origem);
     }
 
@@ -416,12 +361,6 @@ public class StatusPlayer : MonoBehaviour
         vidaAtual = Mathf.Clamp(vidaAtual, 0, GetVidaMaxima());
         if (!vidaAtualRealInicializada || Mathf.CeilToInt(vidaAtualReal) != vidaAtual)
             SincronizarVidaAtualReal();
-    }
-
-    private void LogDano(string mensagem)
-    {
-        if (debugDanoRecebido)
-            { }
     }
 
     public float GetVidaAtualReal()

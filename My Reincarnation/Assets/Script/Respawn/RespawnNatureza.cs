@@ -90,7 +90,7 @@ public class RespawnNatureza : MonoBehaviour
         foreach (var ponto in pontosCogumelos.Values)
         {
             ponto.referencias.RemoveAll(c => c == null);
-            var presente = EncontrarCogumeloNoPonto(ponto);
+            var presente = EncontrarCogumeloRegistrado(ponto);
             if (presente != null)
             {
                 // Retornar antes do prazo cancela a espera. Uma nova saida deve
@@ -114,12 +114,19 @@ public class RespawnNatureza : MonoBehaviour
             Vector3.Distance(item.PontoOriginal, ponto.posicao) < 0.001f && item.EstaNoPontoOriginal();
     }
 
-    private static Cocumelo EncontrarCogumeloNoPonto(PontoCogumelo ponto)
+    private static Cocumelo EncontrarCogumeloRegistrado(PontoCogumelo ponto)
     {
         foreach (var item in ponto.referencias)
             if (OcupaPonto(item, ponto)) return item;
-        // Itens do save podem estar prontos antes de receberem Start/Update.
-        // Reconhece a copia restaurada antes de agendar uma reposicao fantasma.
+        return null;
+    }
+
+    private static Cocumelo EncontrarCogumeloAntesDeRepor(PontoCogumelo ponto)
+    {
+        var registrado = EncontrarCogumeloRegistrado(ponto);
+        if (registrado != null) return registrado;
+
+        // Uma copia do save ainda pode estar aguardando Start. Confere antes de instanciar.
         foreach (var item in FindObjectsByType<Cocumelo>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
             if (item.EstaDesarmadoComoItemColetado() || !OcupaPonto(item, ponto)) continue;
@@ -143,7 +150,7 @@ public class RespawnNatureza : MonoBehaviour
         while (!PodeProcessarRespawn()) yield return null;
         try
         {
-            var presente = EncontrarCogumeloNoPonto(ponto);
+            var presente = EncontrarCogumeloAntesDeRepor(ponto);
             if (presente != null)
             {
                 presente.RearmarAposRetorno();

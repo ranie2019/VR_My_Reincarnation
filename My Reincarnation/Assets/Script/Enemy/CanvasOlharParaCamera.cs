@@ -18,9 +18,23 @@ public class CanvasOlharParaCamera : MonoBehaviour
 
     private bool cameraAtribuidaNoInspector;
     private float proximaBusca;
+    private Canvas canvasMundo;
+    private bool ocultadoPorDistancia;
+
+    private static Camera cameraPrincipal;
+    private static int frameCameraPrincipal = -1;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ReiniciarCameraPrincipal()
+    {
+        cameraPrincipal = null;
+        frameCameraPrincipal = -1;
+    }
 
     private void Awake()
     {
+        if (TryGetComponent(out Canvas canvas) && canvas.renderMode == RenderMode.WorldSpace)
+            canvasMundo = canvas;
         cameraAtribuidaNoInspector = cameraAlvo != null;
         if (cameraAlvo == null && buscarCameraAutomaticamente)
             BuscarCameraLocal();
@@ -32,19 +46,54 @@ public class CanvasOlharParaCamera : MonoBehaviour
             BuscarCameraLocal();
     }
 
+    private void OnDisable() => RestaurarCanvas();
+
     private void LateUpdate()
     {
         if (!olharParaCamera)
+        {
+            RestaurarCanvas();
             return;
+        }
 
         if (buscarCameraAutomaticamente && !cameraAtribuidaNoInspector)
             AtualizarCameraAlvo();
 
-        if (cameraAlvo == null)
+        if (canvasMundo != null && (ocultadoPorDistancia || canvasMundo.enabled) &&
+            DesempenhoVisualVR.OcultarBarraInimigo(cameraAlvo, transform.position, ocultadoPorDistancia))
+        {
+            if (!ocultadoPorDistancia)
+            {
+                canvasMundo.enabled = false;
+                ocultadoPorDistancia = true;
+            }
             return;
+        }
 
-        RotacionarParaCamera();
-        CorrigirEspelhamento();
+        if (cameraAlvo != null)
+        {
+            RotacionarParaCamera();
+            CorrigirEspelhamento();
+        }
+
+        RestaurarCanvas();
+    }
+
+    private void RestaurarCanvas()
+    {
+        if (!ocultadoPorDistancia) return;
+        if (canvasMundo != null) canvasMundo.enabled = true;
+        ocultadoPorDistancia = false;
+    }
+
+    private static Camera ObterCameraPrincipal()
+    {
+        if (frameCameraPrincipal != Time.frameCount)
+        {
+            frameCameraPrincipal = Time.frameCount;
+            cameraPrincipal = Camera.main;
+        }
+        return cameraPrincipal;
     }
 
     // Usa sempre a MainCamera atual (a camera do jogador). Evita ficar preso a uma camera errada
@@ -54,7 +103,7 @@ public class CanvasOlharParaCamera : MonoBehaviour
         if (Time.unscaledTime < proximaBusca)
             return;
         proximaBusca = Time.unscaledTime + 0.5f;
-        Camera principal = Camera.main;
+        Camera principal = ObterCameraPrincipal();
         if (principal != null && principal.isActiveAndEnabled)
         {
             cameraAlvo = principal;
@@ -87,7 +136,7 @@ public class CanvasOlharParaCamera : MonoBehaviour
             // nao deve ser sincronizada pela rede. Sincronize apenas vida/nivel do inimigo.
         }
 
-        cameraAlvo = Camera.main;
+        cameraAlvo = ObterCameraPrincipal();
         if (cameraAlvo != null)
             return;
 
